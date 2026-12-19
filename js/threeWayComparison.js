@@ -90,7 +90,28 @@ const SDIThreeWayComparison = {
                 (freeInst.slots || []).forEach(slot => {
                     let availIds = new Set();
                     let availDetails = {};
-                    if (availInst?.fullSchedule) {
+                    let availEntries = [];
+                    // Prefer the parsed Availability student list: fullSchedule
+                    // details can be enriched/mutated by the UI (e.g. Day Plan
+                    // names), which must not change the Availability source.
+                    if (availInst && Array.isArray(availInst.students) && availInst.students.length) {
+                        availInst.students.forEach(st => {
+                            const days = String(st.days || '');
+                            const inGroup = group === 'sat'
+                                ? ['SAT-MON-WED', 'SAT-THU', 'DAILY', 'SAT-FRI', 'FRI-SAT'].includes(days)
+                                : ['SUN-TUE-THU', 'SAT-THU', 'DAILY', 'SAT-FRI', 'FRI-SAT'].includes(days);
+                            if (!inGroup) return;
+                            const isDouble = /D$/i.test(st.course || '');
+                            if (st.slot === slot || (isDouble && st.slot + 1 === slot)) {
+                                const id = String(st.id || st.studentId || '').trim();
+                                if (id) availEntries.push({ id, startDate: st.startDate || st.startDt || '', course: st.course || '' });
+                                const id2 = String(st.student2Id || '').trim();
+                                if (id2) availEntries.push({ id: id2, startDate: st.startDate || st.startDt || '', course: st.student2Course || st.course || '' });
+                            }
+                        });
+                        availIds = new Set(availEntries.map(e => e.id));
+                        if (availEntries.length) availDetails = { startDate: availEntries[0].startDate, course: availEntries[0].course };
+                    } else if (availInst?.fullSchedule) {
                         const slotObj = availInst.fullSchedule.find(s => s.slot === slot);
                         if (slotObj) {
                             availDetails = slotObj[group === 'sat' ? 'satDetails' : 'sunDetails'] || {};
@@ -98,6 +119,7 @@ const SDIThreeWayComparison = {
                             const occupied = orig !== undefined ? orig === 'occupied' : slotObj[group] === 'occupied';
                             if (occupied && !availDetails.isFixed) availIds = this.idsFromDetails(availDetails);
                             else if (occupied && availDetails.isFixed && orig === 'occupied') availIds = this.idsFromDetails(availDetails);
+                            availEntries = [...availIds].map(id => ({ id, startDate: availDetails.startDate || availDetails.startDt || '', course: availDetails.course || '' }));
                         }
                     }
 
@@ -105,14 +127,15 @@ const SDIThreeWayComparison = {
                     const dayPlanIds = planSlots ? (planSlots.get(slot) || new Set()) : null;
                     const freeIds = freeMap.get(`${freeInst.instructorId}|${date}|${slot}`) || new Set();
 
-                    let effectiveAvailIds = availIds;
+                    let effectiveAvailIds = new Set();
                     let futureAvailabilityIds = new Set();
-                    const startDate = this.parseDate(availDetails.startDate || availDetails.startDt);
-                    if (availIds.size && startDate && sessionDate && startDate > sessionDate &&
-                        !this.sameSet(availIds, freeIds) && !(dayPlanIds && this.sameSet(availIds, dayPlanIds))) {
-                        futureAvailabilityIds = availIds;
-                        effectiveAvailIds = new Set();
-                    }
+                    availEntries.forEach(entry => {
+                        const startDate = this.parseDate(entry.startDate);
+                        const isFuture = startDate && sessionDate && startDate > sessionDate &&
+                            !freeIds.has(entry.id) && !(dayPlanIds && dayPlanIds.has(entry.id));
+                        if (isFuture) futureAvailabilityIds.add(entry.id);
+                        else effectiveAvailIds.add(entry.id);
+                    });
 
                     const classification = this.classify(effectiveAvailIds, dayPlanIds, freeIds);
                     rows.push({
