@@ -6,3 +6,5 @@ test_*
 verify_*
 scratch/
 *.code-workspace
+
+.env

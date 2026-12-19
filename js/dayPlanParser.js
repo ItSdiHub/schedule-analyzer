@@ -239,7 +239,7 @@ const SDIDayPlanParser = {
             // التعامل الذكي مع الصفحات:
             // 1. إذا وجد رقم مدرب معتمد (instId): ننشئ أو ندمج مع المدرب
             if (instId) {
-                let existingPlan = instructorsPlans.find(i => i.instructorId === instId);
+                let existingPlan = instructorsPlans.find(i => i.instructorId === instId && (i.date || '') === (planDate || ''));
                 if (existingPlan) {
                     // دمج الحصص مع نفس المدرب في الصفحة السابقة
                     parsedSessions.forEach(newS => {
@@ -356,8 +356,9 @@ const SDIDayPlanParser = {
 
                         const isDouble = /D$/i.test(courseVal);
 
-                        if (!instructorsMap[instId]) {
-                            instructorsMap[instId] = {
+                        const planKey = `${instId}|${dateVal}`;
+                        if (!instructorsMap[planKey]) {
+                            instructorsMap[planKey] = {
                                 instructorId: instId,
                                 instructorName: instName,
                                 shortName: instName.split(' ').slice(0, 2).join(' '),
@@ -370,7 +371,7 @@ const SDIDayPlanParser = {
                         const cleanStudentName = studentName || 'طالب';
                         const cleanStudentId = regVal || '';
 
-                        const existing = instructorsMap[instId].sessions.find(s => s.slot === slotNum);
+                        const existing = instructorsMap[planKey].sessions.find(s => s.slot === slotNum);
                         if (existing) {
                             if (existing.isDoublePart2 && (existing.studentId === cleanStudentId || existing.studentName.includes(cleanStudentName))) {
                                 existing.time = timeVal || existing.time;
@@ -391,7 +392,7 @@ const SDIDayPlanParser = {
                         }
 
                         // قاعدة الحصص المزدوجة والحد الأقصى: ممنوع إعطاء أكثر من حصتين (2 حصة) للمتدرب الواحد يومياً
-                        const currentStudentSlots = instructorsMap[instId].sessions.filter(s => 
+                        const currentStudentSlots = instructorsMap[planKey].sessions.filter(s =>
                             (cleanStudentId && s.studentId === cleanStudentId) ||
                             (cleanStudentName && s.studentName && s.studentName.replace(/\(حصة مزدوجة تابعة\)\s*/g, '').trim() === cleanStudentName)
                         );
@@ -410,7 +411,7 @@ const SDIDayPlanParser = {
                             continue;
                         }
 
-                        instructorsMap[instId].sessions.push({
+                        instructorsMap[planKey].sessions.push({
                             slot: slotNum,
                             time: timeVal,
                             studentName: cleanStudentName,
@@ -427,9 +428,9 @@ const SDIDayPlanParser = {
                         // تطبيق قاعدة الحصة المزدوجة (D): حصتان فقط لنفس المتدرب
                         if (isDouble && currentStudentSlots.length === 0) {
                             const nextSlot = slotNum + 1;
-                            const existingNext = instructorsMap[instId].sessions.find(s => s.slot === nextSlot);
+                            const existingNext = instructorsMap[planKey].sessions.find(s => s.slot === nextSlot);
                             if (!existingNext) {
-                                instructorsMap[instId].sessions.push({
+                                instructorsMap[planKey].sessions.push({
                                     slot: nextSlot,
                                     time: SDIDayPlanParser.getTimeForSlot(nextSlot, courseVal),
                                     studentName: `(حصة مزدوجة تابعة) ${cleanStudentName}`,
@@ -506,7 +507,7 @@ const SDIDayPlanParser = {
             const verifiedSessions = [];
             plan.sessions.forEach(s => {
                 const rawName = s.studentName ? s.studentName.replace(/\(حصة مزدوجة تابعة\)\s*/g, '').trim() : '';
-                const stKey = (s.studentId && s.studentId.trim()) ? s.studentId.trim() : rawName;
+                const stKey = `${plan.date || ''}|${(s.studentId && s.studentId.trim()) ? s.studentId.trim() : rawName}`;
 
                 if (stKey) {
                     const existingCount = globalStudentSlotsMap.get(stKey) || 0;
@@ -598,6 +599,7 @@ const SDIDayPlanParser = {
             success: true,
             fileName: fileName,
             date: defaultDate,
+            dates: [...new Set(instructorsPlans.map(p => p.date).filter(Boolean))],
             instructors: instructorsPlans,
             warnings: uniqueWarnings,
             hasWarnings: uniqueWarnings.length > 0,
@@ -665,7 +667,7 @@ const SDIDayPlanParser = {
         parsedResults.forEach(res => {
             if (res.date && !defaultDate) defaultDate = res.date;
             (res.instructors || []).forEach(inst => {
-                const key = String(inst.instructorId).trim();
+                const key = `${String(inst.instructorId).trim()}|${inst.date || res.date || ''}`;
                 if (!mergedInstructorsMap[key]) {
                     mergedInstructorsMap[key] = {
                         ...inst,
@@ -739,7 +741,7 @@ const SDIDayPlanParser = {
 
         for (const s of uniqueSessions) {
             const rawName = s.studentName ? s.studentName.replace(/\(حصة مزدوجة تابعة\)\s*/g, '').trim() : '';
-            const stKey = (s.studentId && s.studentId.trim()) ? s.studentId.trim() : rawName;
+            const stKey = `${planContext?.date || ''}|${(s.studentId && s.studentId.trim()) ? s.studentId.trim() : rawName}`;
             
             if (stKey) {
                 const curCount = studentCountMap.get(stKey) || 0;

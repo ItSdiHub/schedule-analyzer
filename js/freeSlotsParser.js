@@ -1,0 +1,207 @@
+/**
+ * SDI Instructor Availability - Free Slots PDF parser.
+ * Grey/occupied cells contain the student ID; white cells are free and
+ * therefore have no student ID in the PDF text layer.
+ */
+const SDIFreeSlotsParser = {
+    async parsePdfFile(file) {
+        const lib = (typeof window !== 'undefined' && window.pdfjsLib)
+            ? window.pdfjsLib
+            : (typeof pdfjsLib !== 'undefined' ? pdfjsLib : null);
+        if (!lib) throw new Error('مكتبة قراءة الـ PDF غير محملة.');
+
+        try {
+            if (typeof window !== 'undefined' && lib.GlobalWorkerOptions) {
+                lib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+            }
+        } catch (e) { console.warn('PDF worker note:', e); }
+
+        const data = file.arrayBuffer ? await file.arrayBuffer() : file;
+        const pdfDoc = await lib.getDocument({ data, cMapUrl: 'vendor/', cMapPacked: true }).promise;
+        const instructors = [];
+        const records = [];
+        const metadata = { fileName: file.name || 'Free Slots.pdf', pages: pdfDoc.numPages };
+
+        for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+            const page = await pdfDoc.getPage(pageNum);
+            const viewport = page.getViewport({ scale: 1 });
+            const content = await page.getTextContent();
+            const words = content.items
+                .filter(it => it.str && it.str.trim())
+                .map(it => {
+                    const tx = (lib.Util && lib.Util.transform)
+                        ? lib.Util.transform(viewport.transform, it.transform)
+                        : it.transform;
+                    const x = tx[4];
+                    const y = tx[5];
+                    const width = Math.abs(it.width || 0);
+                    const height = Math.abs(it.height || 0);
+                    return {
+                        text: it.str.trim(), x, y,
+                        cx: x + width / 2,
+                        cy: y - height / 2,
+                        width, height
+                    };
+                });
+
+            const pageText = words.map(w => w.text).join(' ');
+            if (!metadata.branch) {
+                const branch = pageText.match(/([A-Z ]+Branch)/i);
+                if (branch) metadata.branch = branch[1].trim();
+            }
+            if (!metadata.dateFrom) {
+                const range = pageText.match(/Date From.*?((?:\d{2}\/){2}\d{4}).*?Date To\s*:\s*((?:\d{2}\/){2}\d{4})/i);
+                if (range) { metadata.dateFrom = range[1]; metadata.dateTo = range[2]; }
+            }
+
+            const starts = [];
+            words.forEach(w => {
+                if (!/^Inst\./.test(w.text) || w.x >= 45) return;
+                const sameLine = words.filter(x => Math.abs(x.cy - w.cy) < 4).sort((a, b) => a.x - b.x);
+                const idWord = sameLine.find(x => /^\d{6}$/.test(x.text));
+                if (!idWord) return;
+                const nameWords = [];
+                for (const x of sameLine) {
+                    if (x.x <= idWord.x) continue;
+                    if (x.text === 'Location' || x.x > 370) break;
+                    nameWords.push(x.text);
+                }
+                starts.push({ y: w.y, instructorId: idWord.text, instructorName: nameWords.join(' ').trim() });
+            });
+            starts.sort((a, b) => a.y - b.y);
+
+            starts.forEach((start, idx) => {
+                const endY = idx + 1 < starts.length ? starts[idx + 1].y : viewport.height + 10;
+                const block = words.filter(w => w.y >= start.y - 3 && w.y < endY - 3);
+
+                const slotMap = new Map();
+                block.forEach(w => {
+                    if (!/^\d{1,2}$/.test(w.text) || w.x <= 100) return;
+                    const slot = parseInt(w.text, 10);
+                    if (slot < 1 || slot > 30) return;
+                    const times = block.filter(t =>
+                        /^\d{1,2}:\d{2}$/.test(t.text) &&
+                        Math.abs(t.cx - w.cx) < 10 &&
+                        t.y - w.y > 0 && t.y - w.y < 24
+                    ).sort((a, b) => Math.abs(a.cx - w.cx) - Math.abs(b.cx - w.cx));
+                    if (times.length && !slotMap.has(slot)) {
+                        slotMap.set(slot, { slot, time: times[0].text, cx: w.cx });
+                    }
+                });
+                const slots = [...slotMap.values()].sort((a, b) => a.slot - b.slot);
+
+                const dateMap = new Map();
+                block.forEach(w => {
+                    if (!/^\d{2}\/\d{2}\/\d{4}$/.test(w.text) || w.x >= 95) return;
+                    const day = block.find(d =>
+                        Math.abs(d.cy - w.cy) < 4 &&
+                        /^(SAT|SUN|MON|TUE|WED|THU|FRI)$/.test(d.text)
+                    );
+                    if (!dateMap.has(w.text)) {
+                        dateMap.set(w.text, { date: w.text, day: day ? day.text : '', cy: w.cy });
+                    }
+                });
+                const dates = [...dateMap.values()].sort((a, b) => a.cy - b.cy);
+                if (!slots.length || !dates.length) return;
+
+                const occupiedRecords = [];
+                block.forEach(w => {
+                    if (!/^\d{8}$/.test(w.text) || w.x <= 100) return;
+                    const slot = slots.reduce((best, s) =>
+                        Math.abs(s.cx - w.cx) < Math.abs(best.cx - w.cx) ? s : best, slots[0]);
+                    const date = dates.reduce((best, d) =>
+                        Math.abs(d.cy - w.cy) < Math.abs(best.cy - w.cy) ? d : best, dates[0]);
+                    if (Math.abs(slot.cx - w.cx) > 30 || Math.abs(date.cy - w.cy) > 15) return;
+                    occupiedRecords.push({
+                        instructorId: start.instructorId,
+                        instructorName: start.instructorName,
+                        date: date.date,
+                        day: date.day,
+                        slot: slot.slot,
+                        time: slot.time,
+                        studentId: w.text
+                    });
+                });
+
+                const totalCells = slots.length * dates.length;
+                instructors.push({
+                    instructorId: start.instructorId,
+                    instructorName: start.instructorName,
+                    page: pageNum,
+                    slots: slots.map(s => s.slot),
+                    times: Object.fromEntries(slots.map(s => [s.slot, s.time])),
+                    dates: dates.map(d => d.date),
+                    days: Object.fromEntries(dates.map(d => [d.date, d.day])),
+                    totalCells,
+                    occupied: occupiedRecords.length,
+                    free: totalCells - occupiedRecords.length
+                });
+                records.push(...occupiedRecords);
+            });
+        }
+
+        if (!instructors.length) {
+            throw new Error('لم يتم العثور على جداول Free Slots في ملف الـ PDF. تأكد من اختيار تقرير Instructor availability - Free Slots.');
+        }
+        return this.finalize({ ...metadata, instructors, records });
+    },
+
+    async parseMultipleFiles(files) {
+        const parsed = [];
+        for (const file of Array.from(files || [])) {
+            if (!file.name.toLowerCase().endsWith('.pdf')) continue;
+            parsed.push(await this.parsePdfFile(file));
+        }
+        if (!parsed.length) throw new Error('يرجى اختيار ملف Free Slots بصيغة PDF.');
+        if (parsed.length === 1) return parsed[0];
+
+        const recordMap = new Map();
+        const instructorMap = new Map();
+        parsed.forEach(result => {
+            result.records.forEach(r => recordMap.set(`${r.instructorId}|${r.date}|${r.slot}`, r));
+            result.instructors.forEach(inst => {
+                const existing = instructorMap.get(inst.instructorId);
+                if (!existing) {
+                    instructorMap.set(inst.instructorId, JSON.parse(JSON.stringify(inst)));
+                } else {
+                    existing.slots = [...new Set([...existing.slots, ...inst.slots])].sort((a, b) => a - b);
+                    existing.dates = [...new Set([...existing.dates, ...inst.dates])];
+                    Object.assign(existing.times, inst.times);
+                    Object.assign(existing.days, inst.days);
+                }
+            });
+        });
+        return this.finalize({
+            fileName: `${parsed.length} ملفات: ${parsed.map(p => p.fileName).join(' + ')}`,
+            pages: parsed.reduce((sum, p) => sum + (p.pages || 0), 0),
+            instructors: [...instructorMap.values()],
+            records: [...recordMap.values()]
+        });
+    },
+
+    finalize(data) {
+        const records = data.records || [];
+        (data.instructors || []).forEach(inst => {
+            inst.totalCells = inst.slots.length * inst.dates.length;
+            inst.occupied = records.filter(r => r.instructorId === inst.instructorId).length;
+            inst.free = inst.totalCells - inst.occupied;
+        });
+        const dates = [...new Set((data.instructors || []).flatMap(i => i.dates || []))];
+        const totalCells = (data.instructors || []).reduce((sum, i) => sum + i.totalCells, 0);
+        return {
+            ...data,
+            dates,
+            stats: {
+                totalInstructors: (data.instructors || []).length,
+                totalCells,
+                occupied: records.length,
+                free: totalCells - records.length,
+                uniqueStudents: new Set(records.map(r => r.studentId)).size
+            }
+        };
+    }
+};
+
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { SDIFreeSlotsParser };
+}

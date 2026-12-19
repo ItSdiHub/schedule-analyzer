@@ -118,6 +118,12 @@ class SDIReportApp {
         this.dayPlanFileName = localStorage.getItem('sdi_day_plan_filename') || (this.dayPlanData?.fileName || "Instructor Day Plan.pdf (الملف الرسمي المعتمد)");
         this.dayPlanFileTime = localStorage.getItem('sdi_day_plan_filetime') || "⚡ تم التحليل اللحظي المباشر";
 
+        this.freeSlotsData = this.safeJsonParse(localStorage.getItem('sdi_free_slots_data'), null);
+        this.freeSlotsFileName = localStorage.getItem('sdi_free_slots_filename') || 'لم يتم الرفع بعد';
+        this.freeSlotsFileTime = localStorage.getItem('sdi_free_slots_filetime') || '';
+        this.threeWayFilter = 'exceptions'; // 'exceptions' | 'errors' | 'all'
+        this.threeWayDate = 'all';
+
         this.comparisonFilterStatus = 'all'; // 'all' | 'conflicts' | 'extra' | 'matching'
         this.comparisonDayKey = 'auto'; // 'auto' | 'sun' | 'sat'
         this.comparisonInstId = 'all';
@@ -331,6 +337,18 @@ class SDIReportApp {
             this.dayPlanFileTime = newPayload.dayPlanFileTime;
             localStorage.setItem('sdi_day_plan_filetime', this.dayPlanFileTime);
         }
+        if (newPayload.freeSlots !== undefined) {
+            this.freeSlotsData = newPayload.freeSlots;
+            localStorage.setItem('sdi_free_slots_data', JSON.stringify(this.freeSlotsData));
+        }
+        if (newPayload.freeSlotsFileName) {
+            this.freeSlotsFileName = newPayload.freeSlotsFileName;
+            localStorage.setItem('sdi_free_slots_filename', this.freeSlotsFileName);
+        }
+        if (newPayload.freeSlotsFileTime) {
+            this.freeSlotsFileTime = newPayload.freeSlotsFileTime;
+            localStorage.setItem('sdi_free_slots_filetime', this.freeSlotsFileTime);
+        }
 
         localStorage.setItem('sdi_instructors_custom', JSON.stringify(this.instructors));
 
@@ -365,6 +383,9 @@ class SDIReportApp {
             dayPlan: this.dayPlanData,
             dayPlanFileName: this.dayPlanFileName,
             dayPlanFileTime: this.dayPlanFileTime,
+            freeSlots: this.freeSlotsData,
+            freeSlotsFileName: this.freeSlotsFileName,
+            freeSlotsFileTime: this.freeSlotsFileTime,
             action: actionDescription
         };
 
@@ -573,6 +594,11 @@ class SDIReportApp {
             dayNameEl.innerText = this.dayPlanFileName + (this.dayPlanData?.date ? ` (${this.dayPlanData.date})` : '');
         }
         if (dayTimeEl) dayTimeEl.innerText = this.dayPlanFileTime;
+
+        const freeNameEl = document.getElementById('active-free-slots-name');
+        const freeTimeEl = document.getElementById('active-free-slots-time');
+        if (freeNameEl) freeNameEl.innerText = this.freeSlotsFileName;
+        if (freeTimeEl) freeTimeEl.innerText = this.freeSlotsFileTime;
     }
 
     /* ================= تحديث وتصيير كافة التقارير ================= */
@@ -4074,6 +4100,9 @@ class SDIReportApp {
         if (!file) return;
 
         const lowerName = file.name.toLowerCase();
+        if (lowerName.includes('free') || lowerName.includes('slots')) {
+            return this.handleUploadedFreeSlotsFile([file]);
+        }
         if (lowerName.includes('day') || lowerName.includes('plan') || lowerName.includes('خطة') || lowerName.includes('يوم')) {
             return this.handleUploadedDayPlanFile(file);
         }
@@ -4469,6 +4498,7 @@ class SDIReportApp {
                         </button>
                     </div>
                 </div>
+                ${this.renderThreeWaySection()}
             `;
             return;
         }
@@ -4784,10 +4814,167 @@ class SDIReportApp {
                 </div>
             </div>
 
+            ${this.renderThreeWaySection()}
             ${kpisHtml}
             ${toolbarHtml}
             ${tablesHtml}
         `;
+    }
+
+    escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, c => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+    }
+
+    async handleUploadedFreeSlotsFile(filesInput) {
+        const files = Array.isArray(filesInput) ? filesInput : Array.from(filesInput || []);
+        if (!files.length) return;
+        const loadingModal = document.getElementById('parsing-loading-modal');
+        if (loadingModal) {
+            document.getElementById('parsing-loading-title').innerText = this.lang === 'ar'
+                ? 'جاري تحليل تقرير Free Slots...'
+                : 'Parsing Free Slots report...';
+            document.getElementById('parsing-loading-desc').innerText = files.map(f => f.name).join(', ');
+            loadingModal.style.display = 'flex';
+        }
+        try {
+            const parsed = await SDIFreeSlotsParser.parseMultipleFiles(files);
+            this.freeSlotsData = parsed;
+            this.freeSlotsFileName = parsed.fileName;
+            const timeStr = new Date().toLocaleTimeString(this.lang === 'ar' ? 'ar-AE' : 'en-US', {
+                hour: '2-digit', minute: '2-digit', second: '2-digit'
+            });
+            this.freeSlotsFileTime = `⚡ ${this.lang === 'ar' ? 'تم التحليل اللحظي:' : 'Real-Time Parsed:'} ${timeStr}`;
+            localStorage.setItem('sdi_free_slots_data', JSON.stringify(parsed));
+            localStorage.setItem('sdi_free_slots_filename', this.freeSlotsFileName);
+            localStorage.setItem('sdi_free_slots_filetime', this.freeSlotsFileTime);
+            this.syncStateWithServer(`رفع تقرير Free Slots (${parsed.stats.totalInstructors} مدرب، ${parsed.stats.occupied} حصة مشغولة)`);
+            this.updateActiveFileBar();
+            this.switchTab('comparison');
+            this.refresh();
+            this.showToast(this.lang === 'ar'
+                ? `🎉 تم تحليل Free Slots: ${parsed.stats.totalInstructors} مدرب، ${parsed.stats.occupied} مشغولة، ${parsed.stats.free} خالية.`
+                : `🎉 Free Slots parsed: ${parsed.stats.totalInstructors} instructors, ${parsed.stats.occupied} occupied, ${parsed.stats.free} free.`);
+        } catch (err) {
+            console.error(err);
+            alert((this.lang === 'ar' ? 'خطأ أثناء تحليل Free Slots: ' : 'Free Slots parse error: ') + err.message);
+        } finally {
+            if (loadingModal) loadingModal.style.display = 'none';
+        }
+    }
+
+    setThreeWayFilter(filter) {
+        this.threeWayFilter = filter;
+        this.renderComparisonView();
+    }
+
+    setThreeWayDate(date) {
+        this.threeWayDate = date;
+        this.renderComparisonView();
+    }
+
+    exportThreeWayExcel() {
+        if (typeof XLSX === 'undefined' || typeof SDIThreeWayComparison === 'undefined') return;
+        const result = SDIThreeWayComparison.compare(this.instructors, this.dayPlanData, this.freeSlotsData);
+        const rows = result.rows.map(r => ({
+            Date: r.date, Day: r.day, InstructorId: r.instructorId, Instructor: r.instructorName,
+            Slot: r.slot, Time: r.time, Availability: r.availability,
+            FutureAvailability: r.futureAvailability, AvailabilityStartDate: r.availabilityStartDate,
+            DayPlan: r.dayPlan, FreeSlots: r.freeSlots,
+            Classification: r.classification, ClassificationAr: r.classificationAr,
+            FinalOccupied: r.finalOccupied ? 'YES' : 'NO'
+        }));
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Three Way');
+        XLSX.writeFile(wb, 'three-way-comparison.xlsx');
+    }
+
+    renderThreeWaySection() {
+        const isAr = this.lang === 'ar';
+        if (!this.freeSlotsData || typeof SDIThreeWayComparison === 'undefined') {
+            return `
+                <div style="background:#f0fdfa;border:2px dashed #14b8a6;border-radius:12px;padding:22px;text-align:center;margin-bottom:20px;">
+                    <div style="font-size:34px;">🧩</div>
+                    <h3 style="margin:6px 0;">${isAr ? 'المقارنة الثلاثية بانتظار تقرير Free Slots' : 'Three-way comparison awaits Free Slots'}</h3>
+                    <p style="color:#475569;">${isAr ? 'ارفع تقرير Instructor availability - Free Slots لمقارنة رقم الطالب بنفس المدرب والتاريخ والحصة مع Availability وDay Plan.' : 'Upload the Free Slots report to compare student IDs by instructor, exact date and slot.'}</p>
+                    <button class="btn btn-success" onclick="document.getElementById('free-slots-file-input').click()">🧩 ${isAr ? 'رفع Free Slots' : 'Upload Free Slots'}</button>
+                </div>`;
+        }
+
+        const result = SDIThreeWayComparison.compare(this.instructors, this.dayPlanData, this.freeSlotsData);
+        const s = result.overlapStats;
+        const cards = [
+            ['✅', isAr ? 'مؤكدة ثلاثيًا' : 'Confirmed', s.CONFIRMED_ALL_THREE || 0, '#059669'],
+            ['🧩', isAr ? 'Free Slots فقط (مشغولة)' : 'Free Slots only', s.FREE_ONLY_MANUAL_OR_STOPPED || 0, '#0f766e'],
+            ['📋', isAr ? 'Day Plan + Free Slots' : 'Day Plan + Free Slots', s.DAY_PLAN_FREE_MATCH_AV_MISSING || 0, '#2563eb'],
+            ['⚠️', isAr ? 'أخطاء تحتاج مراجعة' : 'Errors', result.overlapErrors, '#dc2626'],
+            ['⬜', isAr ? 'خالية نهائيًا' : 'Finally free', s.ALL_EMPTY_FREE || 0, '#64748b'],
+            ['🔢', isAr ? 'خلايا المدربين المشتركين' : 'Overlap cells', result.overlapCells, '#09296b']
+        ];
+        const cardsHtml = cards.map(([icon, label, num, color]) => `
+            <div class="comparison-kpi-card">
+                <div class="comparison-kpi-icon" style="background:#f8fafc;color:${color};">${icon}</div>
+                <div><div class="comparison-kpi-num" style="color:${color};">${num}</div>
+                <div class="comparison-kpi-label">${label}</div></div>
+            </div>`).join('');
+
+        let rows = result.overlapRows;
+        if (this.threeWayDate !== 'all') rows = rows.filter(r => r.date === this.threeWayDate);
+        if (this.threeWayFilter === 'errors') rows = rows.filter(r => r.isError);
+        else if (this.threeWayFilter === 'exceptions') {
+            rows = rows.filter(r => !['CONFIRMED_ALL_THREE', 'AV_FREE_MATCH_NO_DAY_PLAN', 'ALL_EMPTY_FREE'].includes(r.classification));
+        }
+        const visible = rows.slice(0, 500);
+        const rowsHtml = visible.map(r => `
+            <tr style="${r.isError ? 'background:#fef2f2;' : ''}">
+                <td>${this.escapeHtml(r.date)}<br><small>${this.escapeHtml(r.day)}</small></td>
+                <td><strong>${this.escapeHtml(r.instructorName)}</strong><br><small>#${this.escapeHtml(r.instructorId)}</small></td>
+                <td>${r.slot}<br><small>${this.escapeHtml(r.time)}</small></td>
+                <td>${this.escapeHtml(r.availability || (r.futureAvailability ? `(${r.futureAvailability} لاحقًا)` : '—'))}</td>
+                <td>${r.hasDayPlan ? this.escapeHtml(r.dayPlan || '—') : `<span style="color:#94a3b8;">${isAr ? 'لا يوجد تقرير' : 'No report'}</span>`}</td>
+                <td>${this.escapeHtml(r.freeSlots || '—')}</td>
+                <td>${this.escapeHtml(isAr ? r.classificationAr : r.classificationEn)}</td>
+            </tr>`).join('');
+
+        const dateOptions = ['all', ...result.dates].map(d =>
+            `<option value="${d}" ${this.threeWayDate === d ? 'selected' : ''}>${d === 'all' ? (isAr ? 'كل التواريخ' : 'All dates') : d}</option>`
+        ).join('');
+
+        return `
+            <section style="background:var(--bg-surface);border:1px solid var(--border-color);border-radius:12px;padding:18px;margin-bottom:22px;">
+                <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;">
+                    <div>
+                        <h3 style="margin:0;color:#0f766e;">🧩 ${isAr ? 'المقارنة الثلاثية: Availability + Day Plan + Free Slots' : 'Three-way comparison'}</h3>
+                        <div style="font-size:12px;color:#64748b;margin-top:4px;">
+                            ${this.escapeHtml(this.freeSlotsFileName)} |
+                            ${isAr ? 'تواريخ Day Plan' : 'Day Plan dates'}: ${this.escapeHtml(result.dayPlanDates.join(', ') || '—')} |
+                            ${isAr ? 'الاختلاف خطأ فقط في نفس التاريخ والحصة' : 'Mismatch is an error only on the same date/slot'}
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button class="btn btn-success btn-sm" onclick="document.getElementById('free-slots-file-input').click()">🧩 ${isAr ? 'استبدال Free Slots' : 'Replace Free Slots'}</button>
+                        <button class="btn btn-outline btn-sm" onclick="app.exportThreeWayExcel()">📥 Excel</button>
+                    </div>
+                </div>
+                <div class="comparison-kpi-grid" style="margin-top:16px;">${cardsHtml}</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0;">
+                    <select class="form-control" style="width:auto;" onchange="app.setThreeWayDate(this.value)">${dateOptions}</select>
+                    ${[['exceptions', isAr ? 'الاستثناءات' : 'Exceptions'], ['errors', isAr ? 'الأخطاء فقط' : 'Errors only'], ['all', isAr ? 'الكل' : 'All']].map(([v, label]) =>
+                        `<button class="period-filter-btn ${this.threeWayFilter === v ? 'active' : ''}" onclick="app.setThreeWayFilter('${v}')">${label}</button>`).join('')}
+                    <span style="font-size:12px;color:#64748b;">${isAr ? `عرض ${visible.length} من ${rows.length}` : `Showing ${visible.length} of ${rows.length}`}</span>
+                </div>
+                <div style="overflow-x:auto;">
+                    <table class="comparison-table">
+                        <thead><tr>
+                            <th>${isAr ? 'التاريخ' : 'Date'}</th><th>${isAr ? 'المدرب' : 'Instructor'}</th>
+                            <th>${isAr ? 'الحصة' : 'Slot'}</th><th>Availability</th><th>Day Plan</th>
+                            <th>Free Slots</th><th>${isAr ? 'التصنيف النهائي' : 'Classification'}</th>
+                        </tr></thead>
+                        <tbody>${rowsHtml || `<tr><td colspan="7" style="text-align:center;padding:20px;color:#94a3b8;">${isAr ? 'لا توجد نتائج مطابقة للتصفية.' : 'No matching rows.'}</td></tr>`}</tbody>
+                    </table>
+                </div>
+            </section>`;
     }
 
     setComparisonFilter(filterStatus) {
@@ -5298,6 +5485,18 @@ class SDIReportApp {
             });
         }
 
+        const freeSlotsInput = document.getElementById('free-slots-file-input');
+        if (freeSlotsInput) {
+            freeSlotsInput.addEventListener('click', (e) => { e.target.value = ''; });
+            freeSlotsInput.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files.length > 0) {
+                    const files = Array.from(e.target.files);
+                    e.target.value = '';
+                    this.handleUploadedFreeSlotsFile(files);
+                }
+            });
+        }
+
         // 3. دعم السحب والإفلات الكامل (Drag & Drop) في أي مكان بالمتصفح مع توجيه ذكي
         const dropOverlay = document.getElementById('drag-drop-overlay');
         let dragCounter = 0;
@@ -5347,19 +5546,25 @@ class SDIReportApp {
                 // فصل ملفات خطة اليوم عن ملفات جدول الإتاحة
                 const dayPlanFiles = [];
                 const scheduleFiles = [];
+                const freeSlotsFiles = [];
 
                 droppedFiles.forEach(f => {
                     const lower = f.name.toLowerCase();
                     const isExplicitSchedule = lower.includes('avail') || lower.includes('إتاحة') || lower.includes('جدول');
                     const isExplicitDayPlan = lower.includes('day') || lower.includes('plan') || lower.includes('خطة') || lower.includes('يوم');
                     
-                    if (isExplicitDayPlan || (!isExplicitSchedule && this.activeView === 'comparison')) {
+                    if (lower.includes('free') || lower.includes('slots')) {
+                        freeSlotsFiles.push(f);
+                    } else if (isExplicitDayPlan || (!isExplicitSchedule && this.activeView === 'comparison')) {
                         dayPlanFiles.push(f);
                     } else {
                         scheduleFiles.push(f);
                     }
                 });
 
+                if (freeSlotsFiles.length > 0) {
+                    this.handleUploadedFreeSlotsFile(freeSlotsFiles);
+                }
                 if (dayPlanFiles.length > 0) {
                     this.handleUploadedDayPlanFile(dayPlanFiles);
                 }

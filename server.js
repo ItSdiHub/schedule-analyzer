@@ -16,6 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { WebSocketServer, WebSocket } = require('ws');
+const { initDatabase, queueSaveState, databaseStatus } = require('./db');
 
 const PORT = process.env.PORT || 5173;
 const ROOT_DIR = __dirname;
@@ -60,6 +61,9 @@ let appState = {
     activeFileTime: "⚡ تم التحليل اللحظي المباشر",
     dayPlanFileName: defaultDayPlan?.fileName || "Instructor Day Plan.pdf",
     dayPlanFileTime: "⚡ تم التحليل اللحظي المباشر",
+    freeSlots: null,
+    freeSlotsFileName: "لم يتم الرفع بعد",
+    freeSlotsFileTime: "",
     lastUpdatedBy: "نظام SDI المعتمد",
     updatedAt: new Date().toISOString(),
     version: 1
@@ -96,12 +100,23 @@ if (fs.existsSync(STATE_FILE)) {
     saveStateToDisk();
 }
 
-function saveStateToDisk() {
+function saveStateToDisk(action = '') {
     try {
         fs.writeFileSync(STATE_FILE, JSON.stringify(appState, null, 2), 'utf8');
     } catch (err) {
         console.error('[SDI Server] Failed to save state to disk:', err.message);
     }
+    queueSaveState(appState, action);
+}
+
+function isAuthorized(req) {
+    const password = process.env.APP_PASSWORD;
+    if (!password) return true;
+    const username = process.env.APP_USERNAME || 'admin';
+    const header = req.headers.authorization || '';
+    if (!header.startsWith('Basic ')) return false;
+    const decoded = Buffer.from(header.slice(6), 'base64').toString('utf8');
+    return decoded === `${username}:${password}`;
 }
 
 // استخراج عناوين IP المحلية للمشاركة عبر الشبكة
@@ -138,6 +153,11 @@ const MIME_TYPES = {
 
 // إنشاء خادم HTTP
 const server = http.createServer((req, res) => {
+    if (!isAuthorized(req)) {
+        res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="SDI Schedule Analyzer"' });
+        res.end('Authentication required');
+        return;
+    }
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -171,11 +191,14 @@ const server = http.createServer((req, res) => {
                     if (data.dayPlan !== undefined) appState.dayPlan = data.dayPlan;
                     if (data.dayPlanFileName) appState.dayPlanFileName = data.dayPlanFileName;
                     if (data.dayPlanFileTime) appState.dayPlanFileTime = data.dayPlanFileTime;
+                    if (data.freeSlots !== undefined) appState.freeSlots = data.freeSlots;
+                    if (data.freeSlotsFileName) appState.freeSlotsFileName = data.freeSlotsFileName;
+                    if (data.freeSlotsFileTime) appState.freeSlotsFileTime = data.freeSlotsFileTime;
                     appState.lastUpdatedBy = data.user || data.clientId || 'مستخدم';
                     appState.updatedAt = new Date().toISOString();
                     appState.version = (appState.version || 1) + 1;
                     
-                    saveStateToDisk();
+                    saveStateToDisk(data.action || 'تحديث البيانات');
 
                     broadcastMessage({
                         type: 'STATE_UPDATED',
@@ -249,7 +272,7 @@ const server = http.createServer((req, res) => {
             appState.updatedAt = new Date().toISOString();
             appState.version = (appState.version || 1) + 1;
 
-            saveStateToDisk();
+            saveStateToDisk(actionDesc);
 
             broadcastMessage({
                 type: 'STATE_UPDATED',
@@ -271,7 +294,8 @@ const server = http.createServer((req, res) => {
             localIps: getLocalIps(),
             instructorsCount: appState.instructors.length,
             version: appState.version,
-            updatedAt: appState.updatedAt
+            updatedAt: appState.updatedAt,
+            database: databaseStatus()
         }));
         return;
     }
@@ -305,7 +329,11 @@ const server = http.createServer((req, res) => {
 });
 
 // إنشاء خادم WebSocket
-const wss = new WebSocketServer({ server, path: '/ws' });
+const wss = new WebSocketServer({
+    server,
+    path: '/ws',
+    verifyClient: (info, done) => done(isAuthorized(info.req), 401, 'Authentication required')
+});
 
 function broadcastMessage(data, excludeClientId = null) {
     const raw = JSON.stringify(data);
@@ -372,11 +400,14 @@ wss.on('connection', (ws, req) => {
                     if (data.payload.dayPlan !== undefined) appState.dayPlan = data.payload.dayPlan;
                     if (data.payload.dayPlanFileName) appState.dayPlanFileName = data.payload.dayPlanFileName;
                     if (data.payload.dayPlanFileTime) appState.dayPlanFileTime = data.payload.dayPlanFileTime;
+                    if (data.payload.freeSlots !== undefined) appState.freeSlots = data.payload.freeSlots;
+                    if (data.payload.freeSlotsFileName) appState.freeSlotsFileName = data.payload.freeSlotsFileName;
+                    if (data.payload.freeSlotsFileTime) appState.freeSlotsFileTime = data.payload.freeSlotsFileTime;
                     appState.lastUpdatedBy = data.userName || ws.clientId;
                     appState.updatedAt = new Date().toISOString();
                     appState.version = (appState.version || 1) + 1;
 
-                    saveStateToDisk();
+                    saveStateToDisk(data.action || 'تحديث البيانات');
 
                     console.log(`[SDI Realtime] State updated by ${ws.clientId} (action: ${data.action || 'update'}). Broadcasting to ${wss.clients.size} clients.`);
 
@@ -419,7 +450,20 @@ wss.on('close', () => {
     clearInterval(interval);
 });
 
-server.listen(PORT, '0.0.0.0', () => {
+async function startServer() {
+    const dbState = await initDatabase();
+    if (dbState && Array.isArray(dbState.instructors) && dbState.instructors.length > 0) {
+        if ((dbState.version || 0) >= (appState.version || 0)) {
+            appState = dbState;
+            console.log(`[SDI DB] Loaded online state v${appState.version} from Neon.`);
+        } else {
+            queueSaveState(appState, 'Seed Neon from newer local state');
+        }
+    } else if (databaseStatus().connected) {
+        queueSaveState(appState, 'Initial Neon seed');
+    }
+
+    server.listen(PORT, '0.0.0.0', () => {
     const localIps = getLocalIps();
     console.log('================================================================');
     console.log(`🚀 خادم نظام تقارير الحصص والتزامن اللحظي المباشر يعمل بنجاح!`);
@@ -430,4 +474,10 @@ server.listen(PORT, '0.0.0.0', () => {
     console.log('⚡ تقنية التزامن المباشر: WebSocket ثنائي الاتجاه نشط على /ws');
     console.log('👥 التحديث التلقائي مفعّل فورياً لجميع المستخدمين المتصلين!');
     console.log('================================================================');
+    });
+}
+
+startServer().catch(err => {
+    console.error('[SDI Server] Startup failed:', err);
+    process.exit(1);
 });
