@@ -48,6 +48,11 @@
                         <span>📋</span> <span data-i18n="btnUploadDayPlan">رفع خطة اليوم (Day Plan)</span>
                     </button>
                     <input type="file" id="dayplan-file-input" accept=".pdf,.xlsx,.xls,.csv" multiple style="display: none;">
+
+                    <button class="btn btn-success" style="background: #0f766e; color: white; border: none; font-weight: 700;" onclick="document.getElementById('free-slots-file-input').click()" title="رفع تقرير Instructor availability - Free Slots للمقارنة الثلاثية">
+                        <span>🧩</span> <span>رفع Free Slots</span>
+                    </button>
+                    <input type="file" id="free-slots-file-input" accept=".pdf" multiple style="display: none;">
                 </div>
 
                 <!-- زر التبديل ثنائي اللغة (Bilingual Arabic / English Switcher) -->
@@ -84,7 +89,7 @@
                     <span>📝</span> <span data-i18n="tabCoding">4. نموذج تسجيل وتكويد المدربين</span>
                 </button>
                 <button class="tab-btn" data-tab="comparison" onclick="app.switchTab('comparison')" id="tab-btn-comparison" style="position: relative;">
-                    <span>🔍</span> <span data-i18n="tabComparison">5. مقارنة الخطة اليومية (Day Plan vs Availability)</span>
+                    <span>🔍</span> <span data-i18n="tabComparison">5. المقارنة الثلاثية (Availability + Day Plan + Free Slots)</span>
                     <span id="comparison-conflicts-pill" class="badge-extra-manual" style="display: none; padding: 1px 6px; font-size: 10px; margin-right: 4px;">0</span>
                 </button>
             </div>
@@ -122,6 +127,12 @@
                     <span class="file-status-label" data-i18n="activeDayPlanLabel">خطة اليوم:</span>
                     <span id="active-dayplan-name" class="file-name-badge" style="background: rgba(243, 116, 33, 0.2); border-color: #f37421; color: #fdba74;">Instructor Day Plan (11/10/2026)</span>
                     <span id="active-dayplan-time" class="file-time-badge">⚡ تم التحليل</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px; border-right: 2px solid rgba(255,255,255,0.25); padding-right: 12px;">
+                    <span class="file-icon">🧩</span>
+                    <span class="file-status-label">Free Slots:</span>
+                    <span id="active-free-slots-name" class="file-name-badge" style="background: rgba(15,118,110,0.25); border-color: #14b8a6; color: #99f6e4;">لم يتم الرفع بعد</span>
+                    <span id="active-free-slots-time" class="file-time-badge"></span>
                 </div>
             </div>
             <div class="file-actions">
@@ -516,6 +527,8 @@
     <script src="js/sampleDayPlan.js?v=2.7"></script>
     <script src="js/dayPlanParser.js?v=2.7"></script>
     <script src="js/comparisonEngine.js?v=2.7"></script>
+    <script src="js/freeSlotsParser.js?v=3.0"></script>
+    <script src="js/threeWayComparison.js?v=3.0"></script>
     <script src="js/translations.js?v=2.7"></script>
     <script src="js/app.js?v=2.7"></script>
 </body>

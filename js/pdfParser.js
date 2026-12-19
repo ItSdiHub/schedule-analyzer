@@ -116,13 +116,16 @@ const SDIPdfParser = {
                         }
                     }
 
+                    const dateMatches = line.match(/\b\d{2}-\d{2}-\d{4}\b/g) || [];
                     pageStudents.push({
                         id: stId,
                         name: stName,
                         course: course,
                         days: days,
                         slot: slotNum,
-                        time: timeStr
+                        time: timeStr,
+                        startDate: dateMatches[0] || '',
+                        lastStartDate: dateMatches[dateMatches.length - 1] || ''
                     });
                 }
             }
@@ -338,11 +341,13 @@ const SDIPdfParser = {
                         studentId: st.id || st.studentId || '',
                         course: st.course || category,
                         location: st.location || (/Y/i.test(st.course || '') ? 'Y' : 'R'),
-                        isDouble: !!st.isDouble,
-                        classType: st.classType || 'R',
-                        isDoublePart1: !!st.isDoublePart1,
+                        isDouble: !!st.isDouble || /D$/i.test(st.course || ''),
+                        classType: st.classType || (/D$/i.test(st.course || '') ? 'D' : 'R'),
+                        isDoublePart1: !!st.isDoublePart1 || /D$/i.test(st.course || ''),
                         isDoublePart2: !!st.isDoublePart2,
                         time: st.time || '',
+                        startDate: st.startDate || '',
+                        lastStartDate: st.lastStartDate || '',
                         isFixed: false
                     };
 
@@ -361,6 +366,30 @@ const SDIPdfParser = {
                         sObj.origSun = "occupied";
                         sObj.satDetails = Object.assign({}, studentDetails);
                         sObj.sunDetails = Object.assign({}, studentDetails);
+                    }
+
+                    // الدورة المنتهية بـ D حصة مزدوجة: تشغل الحصة التالية أيضاً
+                    if (/D$/i.test(st.course || '')) {
+                        const nextObj = fullSchedule.find(s => s.slot === st.slot + 1);
+                        if (nextObj) {
+                            const part2 = Object.assign({}, studentDetails, {
+                                isDouble: true, classType: 'D',
+                                isDoublePart1: false, isDoublePart2: true,
+                                parentSlot: st.slot
+                            });
+                            if (st.days === "SAT-MON-WED" || st.days === "SAT-THU" || st.days === "DAILY" || st.days === "SAT-FRI" || st.days === "FRI-SAT") {
+                                if (nextObj.origSat !== "occupied") {
+                                    nextObj.sat = "occupied"; nextObj.origSat = "occupied";
+                                    nextObj.satDetails = Object.assign({}, part2);
+                                }
+                            }
+                            if (st.days === "SUN-TUE-THU" || st.days === "SAT-THU" || st.days === "DAILY" || st.days === "SAT-FRI" || st.days === "FRI-SAT") {
+                                if (nextObj.origSun !== "occupied") {
+                                    nextObj.sun = "occupied"; nextObj.origSun = "occupied";
+                                    nextObj.sunDetails = Object.assign({}, part2);
+                                }
+                            }
+                        }
                     }
                 }
             });
