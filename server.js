@@ -153,6 +153,11 @@ const MIME_TYPES = {
 
 // إنشاء خادم HTTP
 const server = http.createServer((req, res) => {
+    if (req.url === '/healthz' && req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: true, database: databaseStatus() }));
+        return;
+    }
     if (!isAuthorized(req)) {
         res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="SDI Schedule Analyzer"' });
         res.end('Authentication required');

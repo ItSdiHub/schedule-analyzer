@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: schedule-analyzer
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_USERNAME
+        value: admin
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_PASSWORD
+        sync: false
