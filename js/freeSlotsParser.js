@@ -179,6 +179,42 @@ const SDIFreeSlotsParser = {
         });
     },
 
+    /**
+     * Merge a newly uploaded Free Slots report into the saved one.
+     * Free cells have no record, so records alone cannot be unioned: for
+     * every instructor+date covered by the new report, its cells replace
+     * the old ones (a cell that became free must disappear). Instructor
+     * dates outside the new report are kept.
+     */
+    mergeParsed(existing, incoming) {
+        if (!existing?.instructors?.length) return incoming;
+        if (!incoming?.instructors?.length) return existing;
+        const covered = new Set();
+        incoming.instructors.forEach(inst =>
+            (inst.dates || []).forEach(date => covered.add(`${inst.instructorId}|${date}`)));
+        const records = [
+            ...(existing.records || []).filter(r => !covered.has(`${r.instructorId}|${r.date}`)),
+            ...(incoming.records || [])
+        ];
+        const instructorMap = new Map();
+        [...existing.instructors, ...incoming.instructors].forEach(inst => {
+            const copy = JSON.parse(JSON.stringify(inst));
+            const prev = instructorMap.get(copy.instructorId);
+            if (!prev) { instructorMap.set(copy.instructorId, copy); return; }
+            prev.instructorName = copy.instructorName || prev.instructorName;
+            prev.slots = [...new Set([...(prev.slots || []), ...(copy.slots || [])])].sort((a, b) => a - b);
+            prev.dates = [...new Set([...(prev.dates || []), ...(copy.dates || [])])];
+            prev.times = { ...(prev.times || {}), ...(copy.times || {}) };
+            prev.days = { ...(prev.days || {}), ...(copy.days || {}) };
+        });
+        return this.finalize({
+            fileName: [existing.fileName, incoming.fileName].filter(Boolean).join(' + '),
+            pages: (existing.pages || 0) + (incoming.pages || 0),
+            instructors: [...instructorMap.values()],
+            records
+        });
+    },
+
     finalize(data) {
         const records = data.records || [];
         (data.instructors || []).forEach(inst => {

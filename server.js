@@ -16,12 +16,12 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { WebSocketServer, WebSocket } = require('ws');
-const { initDatabase, queueSaveState, databaseStatus } = require('./db');
+const { initDatabase, queueSaveState, clearDatabase, databaseStatus } = require('./db');
 
 const PORT = process.env.PORT || 5173;
 const ROOT_DIR = __dirname;
 const DATA_DIR = path.join(ROOT_DIR, 'data');
-const STATE_FILE = path.join(DATA_DIR, 'app-state.json');
+const STATE_FILE = process.env.SDI_STATE_FILE || path.join(DATA_DIR, 'app-state.json');
 
 // التأكد من وجود مجلد البيانات
 if (!fs.existsSync(DATA_DIR)) {
@@ -66,22 +66,42 @@ let appState = {
     freeSlotsFileTime: "",
     lastUpdatedBy: "نظام SDI المعتمد",
     updatedAt: new Date().toISOString(),
-    version: 1
+    version: 1,
+    wiped: false
 };
+
+// الحالة الفارغة الكاملة بعد «مسح جميع البيانات وتصفير القاعدة»
+function buildWipedState(previousVersion, actionDesc) {
+    return {
+        instructors: [],
+        dayPlan: null,
+        activeFileName: "لا يوجد ملف نشط (تم مسح جميع البيانات وتصفير القاعدة)",
+        activeFileTime: "",
+        dayPlanFileName: "لم يتم الرفع بعد",
+        dayPlanFileTime: "",
+        freeSlots: null,
+        freeSlotsFileName: "لم يتم الرفع بعد",
+        freeSlotsFileTime: "",
+        lastUpdatedBy: actionDesc,
+        updatedAt: new Date().toISOString(),
+        version: (previousVersion || 1) + 1,
+        wiped: true
+    };
+}
 
 // قراءة الحالة المحفوظة سابقاً إن وجدت
 if (fs.existsSync(STATE_FILE)) {
     try {
         const raw = fs.readFileSync(STATE_FILE, 'utf8');
         const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.instructors) && parsed.instructors.length > 0) {
+        if (parsed && Array.isArray(parsed.instructors) && (parsed.instructors.length > 0 || parsed.wiped)) {
             appState = parsed;
-            if (!appState.dayPlan && defaultDayPlan) {
+            if (!appState.wiped && !appState.dayPlan && defaultDayPlan) {
                 appState.dayPlan = defaultDayPlan;
                 appState.dayPlanFileName = defaultDayPlan.fileName || "Instructor Day Plan.pdf (الملف الرسمي المعتمد)";
                 appState.dayPlanFileTime = "⚡ تم التحليل اللحظي المباشر";
             }
-            if (appState.instructors.length < 5 && defaultInstructors.length > appState.instructors.length) {
+            if (!appState.wiped && appState.instructors.length < 5 && defaultInstructors.length > appState.instructors.length) {
                 appState.instructors = JSON.parse(JSON.stringify(defaultInstructors));
             }
             if (SDIMasterRoster && Array.isArray(appState.instructors)) {
@@ -100,13 +120,19 @@ if (fs.existsSync(STATE_FILE)) {
     saveStateToDisk();
 }
 
-function saveStateToDisk(action = '') {
+function saveStateToDisk(action = '', queueDb = true) {
     try {
+        fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
         fs.writeFileSync(STATE_FILE, JSON.stringify(appState, null, 2), 'utf8');
     } catch (err) {
         console.error('[SDI Server] Failed to save state to disk:', err.message);
     }
-    queueSaveState(appState, action);
+    if (queueDb) queueSaveState(appState, action);
+}
+
+// عميل قديم لم يستلم المسح بعد لا يجوز أن يُعيد البيانات الممسوحة بمزامنة قديمة
+function isStaleSyncAfterWipe(clientVersion) {
+    return appState.wiped && typeof clientVersion === 'number' && clientVersion < (appState.version || 0);
 }
 
 function isAuthorized(req) {
@@ -189,7 +215,13 @@ const server = http.createServer((req, res) => {
         req.on('end', () => {
             try {
                 const data = JSON.parse(body);
+                if (isStaleSyncAfterWipe(data.version)) {
+                    res.writeHead(409, { 'Content-Type': 'application/json; charset=utf-8' });
+                    res.end(JSON.stringify({ error: 'stale-state-after-wipe', state: appState }));
+                    return;
+                }
                 if (data.instructors && Array.isArray(data.instructors)) {
+                    appState.wiped = data.instructors.length === 0 && data.wiped === true;
                     appState.instructors = data.instructors;
                     if (data.activeFileName) appState.activeFileName = data.activeFileName;
                     if (data.activeFileTime) appState.activeFileTime = data.activeFileTime;
@@ -229,7 +261,7 @@ const server = http.createServer((req, res) => {
     if (pathname === '/api/reset' && req.method === 'POST') {
         let body = '';
         req.on('data', chunk => { body += chunk; });
-        req.on('end', () => {
+        req.on('end', async () => {
             let resetType = 'slots';
             try {
                 if (body) {
@@ -241,16 +273,30 @@ const server = http.createServer((req, res) => {
             let actionDesc = 'تصفير الحصص بالكامل (0% إشغال)';
 
             if (resetType === 'wipe') {
-                appState.instructors = [];
-                appState.activeFileName = "تم تصفير ومسح البيانات بالكامل";
-                appState.activeFileTime = "⚡ تم التصفير اللحظي";
-                actionDesc = 'تصفير شامل ومسح كافة المدربين';
+                // مسح جميع البيانات وتصفير القاعدة: المدربون وDay Plan وFree Slots
+                // وأسماء/أوقات الملفات، ثم جداول Neon وسجل الحالات وسجلات التقارير.
+                actionDesc = 'مسح جميع البيانات وتصفير القاعدة';
+                appState = buildWipedState(appState.version, actionDesc);
+                // كتابة JSON المحلي بالحالة الفارغة دون إدراج سجل حالة جديد في Neon،
+                // ثم تصفير جداول القاعدة فعلياً وانتظار اكتماله قبل الرد والبث.
+                saveStateToDisk(actionDesc, false);
+                const dbResult = await clearDatabase(appState, actionDesc);
+                broadcastMessage({
+                    type: 'STATE_UPDATED',
+                    payload: appState,
+                    action: actionDesc
+                });
+                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+                res.end(JSON.stringify({ success: true, resetType, databaseCleared: dbResult.cleared, state: appState }));
+                return;
             } else if (resetType === 'default') {
+                appState.wiped = false;
                 appState.instructors = JSON.parse(JSON.stringify(defaultInstructors));
                 appState.activeFileName = "Instructor Availability.pdf (الملف الرسمي المعتمد)";
                 appState.activeFileTime = "⚡ تم التحليل اللحظي المباشر";
                 actionDesc = 'استعادة البيانات الأصلية المعتمدة';
             } else {
+                appState.wiped = false;
                 // 'slots': تصفير كافة الحصص لجميع المدربين ليصبح الإشغال 0%
                 appState.instructors.forEach(inst => {
                     inst.occupied = 0;
@@ -391,7 +437,10 @@ wss.on('connection', (ws, req) => {
             const data = JSON.parse(message.toString());
 
             if (data.type === 'SYNC_STATE') {
-                if (data.payload && Array.isArray(data.payload.instructors)) {
+                if (data.payload && isStaleSyncAfterWipe(data.payload.version)) {
+                    ws.send(JSON.stringify({ type: 'STATE_UPDATED', payload: appState, action: 'مسح جميع البيانات وتصفير القاعدة' }));
+                } else if (data.payload && Array.isArray(data.payload.instructors)) {
+                    appState.wiped = data.payload.instructors.length === 0 && data.payload.wiped === true;
                     appState.instructors = data.payload.instructors;
                     if (SDIMasterRoster && Array.isArray(appState.instructors)) {
                         appState.instructors.forEach(inst => {
@@ -457,7 +506,7 @@ wss.on('close', () => {
 
 async function startServer() {
     const dbState = await initDatabase();
-    if (dbState && Array.isArray(dbState.instructors) && dbState.instructors.length > 0) {
+    if (dbState && Array.isArray(dbState.instructors) && (dbState.instructors.length > 0 || dbState.wiped)) {
         if ((dbState.version || 0) >= (appState.version || 0)) {
             appState = dbState;
             console.log(`[SDI DB] Loaded online state v${appState.version} from Neon.`);
