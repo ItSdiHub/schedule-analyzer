@@ -5,7 +5,7 @@ Arabic/English training schedule analyzer for Sharjah Driving Institute.
 ## Reports
 
 1. **Instructor Availability** — weekly pattern (`SAT-MON-WED`, `SUN-TUE-THU`, or `SAT-THU`), including each student's `Start DT`.
-2. **Instructor Day Plan** — one report per day. Multiple files may be uploaded together; records are merged by instructor + exact date + slot, so the same instructor can appear on several dates.
+2. **Instructor Day Plan** — one report per day. Multiple files may be uploaded together, and uploading a later day on its own merges into the saved Day Plan instead of erasing earlier dates. Records are keyed by instructor + exact date + slot; a newer report replaces that instructor's plan for the same date.
 3. **Instructor availability - Free Slots** — exact-date grid. A grey/occupied cell contains the student ID; a white cell is free.
 
 Courses ending in `D` are double sessions and occupy the recorded slot plus the following slot.

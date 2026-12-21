@@ -51,8 +51,11 @@ class SDIReportApp {
     }
 
     constructor() {
+        // بعد «مسح جميع البيانات وتصفير القاعدة» لا تعود البيانات الافتراضية عند إعادة التحميل
+        this.dataWiped = localStorage.getItem('sdi_data_wiped') === '1';
+        this.serverVersion = null;
         const saved = localStorage.getItem('sdi_instructors_custom');
-        const defaultInsts = (typeof OFFICIAL_INSTRUCTORS !== 'undefined') ? JSON.parse(JSON.stringify(OFFICIAL_INSTRUCTORS)) : [];
+        const defaultInsts = this.dataWiped ? [] : ((typeof OFFICIAL_INSTRUCTORS !== 'undefined') ? JSON.parse(JSON.stringify(OFFICIAL_INSTRUCTORS)) : []);
         this.instructors = this.safeJsonParse(saved, defaultInsts);
         // تطهير فوري واستبعاد أي مدربين أشباح أو بدون أسماء معتمدة
         if (Array.isArray(this.instructors)) {
@@ -92,7 +95,7 @@ class SDIReportApp {
         this.theme = localStorage.getItem('sdi_theme') || 'light';
         this.lang = localStorage.getItem('sdi_lang') || 'ar'; // 'ar' | 'en'
         this.filterCategory = 'ALL';
-        this.selectedInstId = this.instructors[0]?.id || '102671'; // المدرب المختار افتراضياً
+        this.selectedInstId = this.instructors[0]?.id || null; // المدرب المختار افتراضياً
         this.activePeriodFilter = 'all'; // 'all' | 'morning' | 'evening'
         this.isCodingFormExpanded = true;
 
@@ -102,12 +105,12 @@ class SDIReportApp {
         this.isWsConnected = false;
         this.onlineUsersCount = 1;
         this.reconnectTimer = null;
-        this.activeFileName = "Instructor Availability.pdf (الملف الرسمي المعتمد)";
-        this.activeFileTime = "⚡ تم التحليل اللحظي المباشر";
+        this.activeFileName = this.dataWiped ? "لا يوجد ملف نشط (تم مسح جميع البيانات وتصفير القاعدة)" : "Instructor Availability.pdf (الملف الرسمي المعتمد)";
+        this.activeFileTime = this.dataWiped ? "" : "⚡ تم التحليل اللحظي المباشر";
 
         // بيانات خطة اليوم الرسمية (Instructor Day Plan) والمقارنة
         const savedDayPlan = localStorage.getItem('sdi_day_plan_data');
-        const defaultPlan = (typeof DEFAULT_DAY_PLAN_DATA !== 'undefined') ? JSON.parse(JSON.stringify(DEFAULT_DAY_PLAN_DATA)) : null;
+        const defaultPlan = this.dataWiped ? null : ((typeof DEFAULT_DAY_PLAN_DATA !== 'undefined') ? JSON.parse(JSON.stringify(DEFAULT_DAY_PLAN_DATA)) : null);
         this.dayPlanData = this.safeJsonParse(savedDayPlan, defaultPlan);
         if (this.dayPlanData && Array.isArray(this.dayPlanData.instructors)) {
             this.dayPlanData.instructors = this.dayPlanData.instructors.filter(i => 
@@ -115,8 +118,8 @@ class SDIReportApp {
                 i.instructorName && !String(i.instructorName).includes('undefined')
             );
         }
-        this.dayPlanFileName = localStorage.getItem('sdi_day_plan_filename') || (this.dayPlanData?.fileName || "Instructor Day Plan.pdf (الملف الرسمي المعتمد)");
-        this.dayPlanFileTime = localStorage.getItem('sdi_day_plan_filetime') || "⚡ تم التحليل اللحظي المباشر";
+        this.dayPlanFileName = localStorage.getItem('sdi_day_plan_filename') || (this.dayPlanData?.fileName || (this.dataWiped ? "لم يتم الرفع بعد" : "Instructor Day Plan.pdf (الملف الرسمي المعتمد)"));
+        this.dayPlanFileTime = localStorage.getItem('sdi_day_plan_filetime') || (this.dataWiped ? "" : "⚡ تم التحليل اللحظي المباشر");
 
         this.freeSlotsData = this.safeJsonParse(localStorage.getItem('sdi_free_slots_data'), null);
         this.freeSlotsFileName = localStorage.getItem('sdi_free_slots_filename') || 'لم يتم الرفع بعد';
@@ -241,7 +244,7 @@ class SDIReportApp {
                         this.updateRealtimeBadge(true, this.onlineUsersCount);
                         this.updateNetworkModalUrls();
 
-                        if (data.payload && Array.isArray(data.payload.instructors) && data.payload.instructors.length > 0) {
+                        if (data.payload && Array.isArray(data.payload.instructors) && (data.payload.instructors.length > 0 || data.payload.wiped)) {
                             this.handleRemoteStateUpdate(data.payload, 'الاتصال بالخادم المركزي', false);
                         }
                     } else if (data.type === 'STATE_UPDATED') {
@@ -299,8 +302,42 @@ class SDIReportApp {
         }
     }
 
+    // مسح كل بيانات العميل المحلية (مع الاحتفاظ بالسمة واللغة فقط)
+    clearLocalData() {
+        this.instructors = [];
+        this.dayPlanData = null;
+        this.freeSlotsData = null;
+        this.selectedInstId = null;
+        this.comparisonInstId = 'all';
+        this.activeFileName = "لا يوجد ملف نشط (تم مسح جميع البيانات وتصفير القاعدة)";
+        this.activeFileTime = "";
+        this.dayPlanFileName = "لم يتم الرفع بعد";
+        this.dayPlanFileTime = "";
+        this.freeSlotsFileName = "لم يتم الرفع بعد";
+        this.freeSlotsFileTime = "";
+        this.dataWiped = true;
+        ['sdi_instructors_custom', 'sdi_day_plan_data', 'sdi_day_plan_filename', 'sdi_day_plan_filetime',
+         'sdi_free_slots_data', 'sdi_free_slots_filename', 'sdi_free_slots_filetime', 'sdi_master_roster']
+            .forEach(k => localStorage.removeItem(k));
+        localStorage.setItem('sdi_data_wiped', '1');
+        this.updateActiveFileBar();
+    }
+
     handleRemoteStateUpdate(newPayload, actionDescription = '', notifyUser = true) {
         if (!newPayload || !Array.isArray(newPayload.instructors)) return;
+        if (typeof newPayload.version === 'number') this.serverVersion = newPayload.version;
+
+        // بث المسح الكامل: كل عميل متصل يمسح بياناته المحلية أيضاً
+        if (newPayload.wiped) {
+            this.clearLocalData();
+            this.refresh();
+            if (notifyUser) this.showToast("🗑️ تم مسح جميع البيانات وتصفير القاعدة لدى جميع المستخدمين المتصلين.");
+            return;
+        }
+        if (newPayload.instructors.length > 0) {
+            this.dataWiped = false;
+            localStorage.removeItem('sdi_data_wiped');
+        }
 
         this.instructors = newPayload.instructors;
         if (typeof SDIMasterRoster !== 'undefined' && Array.isArray(this.instructors)) {
@@ -327,7 +364,8 @@ class SDIReportApp {
 
         if (newPayload.dayPlan !== undefined) {
             this.dayPlanData = newPayload.dayPlan;
-            localStorage.setItem('sdi_day_plan_data', JSON.stringify(this.dayPlanData));
+            if (this.dayPlanData) localStorage.setItem('sdi_day_plan_data', JSON.stringify(this.dayPlanData));
+            else localStorage.removeItem('sdi_day_plan_data');
         }
         if (newPayload.dayPlanFileName) {
             this.dayPlanFileName = newPayload.dayPlanFileName;
@@ -339,7 +377,8 @@ class SDIReportApp {
         }
         if (newPayload.freeSlots !== undefined) {
             this.freeSlotsData = newPayload.freeSlots;
-            localStorage.setItem('sdi_free_slots_data', JSON.stringify(this.freeSlotsData));
+            if (this.freeSlotsData) localStorage.setItem('sdi_free_slots_data', JSON.stringify(this.freeSlotsData));
+            else localStorage.removeItem('sdi_free_slots_data');
         }
         if (newPayload.freeSlotsFileName) {
             this.freeSlotsFileName = newPayload.freeSlotsFileName;
@@ -354,8 +393,8 @@ class SDIReportApp {
 
         if (this.selectedInstId !== 'all') {
             const exists = this.instructors.some(i => i.id === this.selectedInstId);
-            if (!exists && this.instructors.length > 0) {
-                this.selectedInstId = this.instructors[0].id;
+            if (!exists) {
+                this.selectedInstId = this.instructors.length > 0 ? this.instructors[0].id : null;
             }
         }
 
@@ -374,7 +413,11 @@ class SDIReportApp {
     }
 
     syncStateWithServer(actionDescription) {
-        localStorage.setItem('sdi_instructors_custom', JSON.stringify(this.instructors));
+        if (this.instructors.length > 0) {
+            this.dataWiped = false;
+            localStorage.removeItem('sdi_data_wiped');
+            localStorage.setItem('sdi_instructors_custom', JSON.stringify(this.instructors));
+        }
 
         const payload = {
             instructors: this.instructors,
@@ -386,6 +429,8 @@ class SDIReportApp {
             freeSlots: this.freeSlotsData,
             freeSlotsFileName: this.freeSlotsFileName,
             freeSlotsFileTime: this.freeSlotsFileTime,
+            wiped: this.dataWiped === true && this.instructors.length === 0,
+            version: this.serverVersion,
             action: actionDescription
         };
 
@@ -4325,28 +4370,39 @@ class SDIReportApp {
         this.closeResetModal();
 
         if (type === 'wipe') {
-            // الخيار 2: مسح شامل وتصفير كافة المدربين (0 مدربين)
-            this.instructors = [];
-            this.selectedInstId = null;
-            this.activeFileName = "لا يوجد ملف نشط (تم تصفير البيانات بالكامل)";
-            this.activeFileTime = "⚡ تم التصفير اللحظي";
+            // الخيار 2: مسح جميع البيانات وتصفير القاعدة — تأكيد ثانٍ صريح لا رجعة فيه
+            const confirmMsg = this.lang === 'ar'
+                ? '⚠️ تحذير نهائي: سيتم مسح جميع البيانات وتصفير القاعدة بالكامل.\n\nسيُحذف نهائياً: جميع المدربين، وتقارير Availability وDay Plan وFree Slots، وسجل الحالات وسجلات التقارير في قاعدة البيانات، وبيانات جميع المستخدمين المتصلين.\n\nهذا الإجراء لا يمكن التراجع عنه. هل أنت متأكد؟'
+                : '⚠️ Final warning: ALL data will be wiped and the database reset.\n\nThis permanently deletes all instructors, Availability/Day Plan/Free Slots reports, state history and report records in the database, for all connected users.\n\nThis cannot be undone. Are you sure?';
+            if (!window.confirm(confirmMsg)) return;
 
-            const activeFileNameEl = document.getElementById('active-file-name');
-            const activeFileTimeEl = document.getElementById('active-file-time');
-            if (activeFileNameEl) activeFileNameEl.innerText = this.activeFileName;
-            if (activeFileTimeEl) activeFileTimeEl.innerText = this.activeFileTime;
-
+            let serverReached = true;
             try {
-                await fetch('/api/reset', {
+                const res = await fetch('/api/reset', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ type: 'wipe' })
                 });
-            } catch (e) {}
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const result = await res.json().catch(() => ({}));
+                if (result.state && typeof result.state.version === 'number') this.serverVersion = result.state.version;
+            } catch (e) {
+                serverReached = false;
+            }
 
-            this.syncStateWithServer("تصفير شامل ومسح كافة المدربين (0)");
-            this.showToast("🗑️ تم تصفير ومسح كافة البيانات والمدربين بالكامل بنجاح.");
+            this.clearLocalData();
+            // إشعار بقية التبويبات في نفس المتصفح بالمسح الكامل
+            if (this.broadcastChannel) {
+                this.broadcastChannel.postMessage({
+                    clientId: this.clientId,
+                    payload: { instructors: [], dayPlan: null, freeSlots: null, wiped: true, version: this.serverVersion },
+                    action: 'مسح جميع البيانات وتصفير القاعدة'
+                });
+            }
             this.refresh();
+            this.showToast(serverReached
+                ? "🗑️ تم مسح جميع البيانات وتصفير القاعدة بالكامل بنجاح."
+                : "⚠️ تم مسح البيانات محلياً، لكن تعذّر الوصول إلى الخادم لتأكيد تصفير القاعدة.");
             return;
         }
 
@@ -4470,7 +4526,7 @@ class SDIReportApp {
                         <span>📊 ${this.dayPlanData?.stats?.totalSessions || 0} ${isAr ? 'حصة يومية' : 'sessions'}</span>
                     </div>
                     <button class="btn btn-warning btn-sm" style="background:#f37421; color:white; font-weight:700; margin-top: 4px;" onclick="document.getElementById('dayplan-file-input').click()">
-                        <span>📋</span> ${isAr ? 'رفع / استبدال خطة اليوم' : 'Upload / Replace Day Plan'}
+                        <span>📋</span> ${isAr ? 'رفع / دمج خطة اليوم' : 'Upload / Merge Day Plan'}
                     </button>
                 </div>
             </div>
@@ -4840,22 +4896,22 @@ class SDIReportApp {
         }
         try {
             const parsed = await SDIFreeSlotsParser.parseMultipleFiles(files);
-            this.freeSlotsData = parsed;
-            this.freeSlotsFileName = parsed.fileName;
+            this.freeSlotsData = SDIFreeSlotsParser.mergeParsed(this.freeSlotsData, parsed);
+            this.freeSlotsFileName = this.freeSlotsData.fileName;
             const timeStr = new Date().toLocaleTimeString(this.lang === 'ar' ? 'ar-AE' : 'en-US', {
                 hour: '2-digit', minute: '2-digit', second: '2-digit'
             });
             this.freeSlotsFileTime = `⚡ ${this.lang === 'ar' ? 'تم التحليل اللحظي:' : 'Real-Time Parsed:'} ${timeStr}`;
-            localStorage.setItem('sdi_free_slots_data', JSON.stringify(parsed));
+            localStorage.setItem('sdi_free_slots_data', JSON.stringify(this.freeSlotsData));
             localStorage.setItem('sdi_free_slots_filename', this.freeSlotsFileName);
             localStorage.setItem('sdi_free_slots_filetime', this.freeSlotsFileTime);
-            this.syncStateWithServer(`رفع تقرير Free Slots (${parsed.stats.totalInstructors} مدرب، ${parsed.stats.occupied} حصة مشغولة)`);
+            this.syncStateWithServer(`رفع ودمج تقرير Free Slots (${this.freeSlotsData.stats.totalInstructors} مدرب، ${this.freeSlotsData.stats.occupied} حصة مشغولة، تواريخ: ${this.freeSlotsData.dates.join(', ')})`);
             this.updateActiveFileBar();
             this.switchTab('comparison');
             this.refresh();
             this.showToast(this.lang === 'ar'
-                ? `🎉 تم تحليل Free Slots: ${parsed.stats.totalInstructors} مدرب، ${parsed.stats.occupied} مشغولة، ${parsed.stats.free} خالية.`
-                : `🎉 Free Slots parsed: ${parsed.stats.totalInstructors} instructors, ${parsed.stats.occupied} occupied, ${parsed.stats.free} free.`);
+                ? `🎉 تم تحليل ودمج Free Slots: ${this.freeSlotsData.stats.totalInstructors} مدرب، ${this.freeSlotsData.stats.occupied} مشغولة، ${this.freeSlotsData.stats.free} خالية، التواريخ المحفوظة: ${this.freeSlotsData.dates.join(', ')}.`
+                : `🎉 Free Slots parsed and merged: ${this.freeSlotsData.stats.totalInstructors} instructors, ${this.freeSlotsData.stats.occupied} occupied, ${this.freeSlotsData.stats.free} free, saved dates: ${this.freeSlotsData.dates.join(', ')}.`);
         } catch (err) {
             console.error(err);
             alert((this.lang === 'ar' ? 'خطأ أثناء تحليل Free Slots: ' : 'Free Slots parse error: ') + err.message);
@@ -4953,7 +5009,7 @@ class SDIReportApp {
                         </div>
                     </div>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                        <button class="btn btn-success btn-sm" onclick="document.getElementById('free-slots-file-input').click()">🧩 ${isAr ? 'استبدال Free Slots' : 'Replace Free Slots'}</button>
+                        <button class="btn btn-success btn-sm" onclick="document.getElementById('free-slots-file-input').click()">🧩 ${isAr ? 'رفع / دمج Free Slots' : 'Upload / Merge Free Slots'}</button>
                         <button class="btn btn-outline btn-sm" onclick="app.exportThreeWayExcel()">📥 Excel</button>
                     </div>
                 </div>
@@ -5265,6 +5321,7 @@ class SDIReportApp {
                 }
             }
 
+            parsedDayPlan = SDIDayPlanParser.mergeParsed(this.dayPlanData, parsedDayPlan);
             this.dayPlanData = parsedDayPlan;
             this.dayPlanFileName = displayFileName;
             const now = new Date();

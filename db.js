@@ -23,6 +23,7 @@ let pool = null;
 let enabled = false;
 let lastError = null;
 let saveQueue = Promise.resolve();
+let saveGeneration = 0; // يزداد عند تصفير القاعدة حتى لا تُعيد الحفظات المعلّقة بيانات ما قبل المسح
 
 async function initDatabase() {
     const connectionString = process.env.DATABASE_URL;
@@ -144,7 +145,9 @@ async function saveReportRecords(client, state) {
 function queueSaveState(state, action = '') {
     if (!enabled || !pool) return;
     const snapshot = JSON.parse(JSON.stringify(state));
+    const generation = saveGeneration;
     saveQueue = saveQueue.then(async () => {
+        if (generation !== saveGeneration) return; // حفظ معلّق من قبل تصفير القاعدة: تجاهله حتى لا تعود البيانات الممسوحة
         const client = await pool.connect();
         try {
             await client.query('BEGIN');
@@ -178,6 +181,48 @@ function queueSaveState(state, action = '') {
     });
 }
 
+/**
+ * مسح جميع البيانات وتصفير القاعدة: حذف سجلات التقارير والاستيرادات وسجل
+ * الحالات، وإعادة app_state إلى الحالة الفارغة. يُسلسل مع طابور الحفظ
+ * ويُلغي أي حفظات معلّقة سابقة للمسح عبر عدّاد الجيل.
+ */
+function clearDatabase(emptyState, action = '', poolOverride = null) {
+    const activePool = poolOverride || pool;
+    if (!activePool || (!enabled && !poolOverride)) {
+        return Promise.resolve({ cleared: false, reason: 'database-not-enabled' });
+    }
+    saveGeneration += 1;
+    const snapshot = JSON.parse(JSON.stringify(emptyState));
+    saveQueue = saveQueue.then(async () => {
+        const client = await activePool.connect();
+        try {
+            await client.query('BEGIN');
+            await client.query('DELETE FROM report_records');
+            await client.query('DELETE FROM report_imports');
+            await client.query('DELETE FROM state_history');
+            await client.query(
+                `INSERT INTO app_state (id, version, state, updated_at, updated_by)
+                 VALUES (1,$1,$2::jsonb,now(),$3)
+                 ON CONFLICT (id) DO UPDATE
+                 SET version = EXCLUDED.version, state = EXCLUDED.state,
+                     updated_at = now(), updated_by = EXCLUDED.updated_by`,
+                [snapshot.version || 1, JSON.stringify(snapshot), action || snapshot.lastUpdatedBy || '']
+            );
+            await client.query('COMMIT');
+            lastError = null;
+            return { cleared: true };
+        } catch (err) {
+            await client.query('ROLLBACK').catch(() => {});
+            lastError = err.message;
+            console.error('[SDI DB] Database wipe failed:', err.message);
+            return { cleared: false, reason: err.message };
+        } finally {
+            client.release();
+        }
+    });
+    return saveQueue;
+}
+
 function databaseStatus() {
     return {
         configured: !!process.env.DATABASE_URL,
@@ -187,4 +232,4 @@ function databaseStatus() {
     };
 }
 
-module.exports = { initDatabase, queueSaveState, databaseStatus };
+module.exports = { initDatabase, queueSaveState, clearDatabase, databaseStatus };

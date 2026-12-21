@@ -616,6 +616,32 @@ const SDIDayPlanParser = {
         };
     },
     /**
+     * Merge a newly uploaded Day Plan into the Day Plan already saved.
+     * Day Plan is printed daily, so uploading tomorrow's report alone must
+     * not erase earlier dates. A newer report for the same instructor+date
+     * replaces that instructor's plan for that date; every other
+     * instructor/date is kept.
+     */
+    mergeParsed(existing, incoming) {
+        if (!existing?.instructors?.length) return incoming;
+        if (!incoming?.instructors?.length) return existing;
+        const byInstructorDate = new Map();
+        const put = (plan, fallbackDate) => {
+            const copy = JSON.parse(JSON.stringify(plan));
+            if (!copy.date) copy.date = fallbackDate || '';
+            byInstructorDate.set(`${String(copy.instructorId).trim()}|${copy.date}`, copy);
+        };
+        existing.instructors.forEach(plan => put(plan, existing.date));
+        incoming.instructors.forEach(plan => put(plan, incoming.date));
+        const merged = this.finalizeDayPlan(
+            [...byInstructorDate.values()],
+            [existing.fileName, incoming.fileName].filter(Boolean).join(' + ')
+        );
+        merged.date = incoming.date || merged.date;
+        return merged;
+    },
+
+    /**
      * معالجة مجموعة من ملفات خطة اليوم ودمجها معاً في خطة موحدة
      * تتيح رفع عدة ملفات PDF أو Excel في نفس الوقت وتوحيد الحصص
      * @param {Array<File>|FileList} files
