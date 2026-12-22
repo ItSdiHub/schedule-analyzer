@@ -2,6 +2,16 @@
  * SDI Instructor Availability - Free Slots PDF parser.
  * Grey/occupied cells contain the student ID; white cells are free and
  * therefore have no student ID in the PDF text layer.
+ *
+ * Coordinate bounds below are fixed points on the proven report layout
+ * (A3 landscape, 1191x842pt; FREE.pdf original extracts 660 cells /
+ * 404 occupied). Measured on that file: student-ID centres sit within
+ * 1.65pt (x) / 1.02pt (y) of their slot/date anchors, minimum column
+ * spacing is 35.16pt and minimum date-row spacing is 14.88pt. The snap
+ * tolerances are therefore capped at half the actual column/row spacing
+ * (never above the historical 30/15pt), so a shifted ID cannot silently
+ * snap into a neighbouring cell; anything outside tolerance is dropped
+ * AND reported in result.warnings instead of vanishing silently.
  */
 const SDIFreeSlotsParser = {
     async parsePdfFile(file) {
@@ -20,6 +30,7 @@ const SDIFreeSlotsParser = {
         const pdfDoc = await lib.getDocument({ data, cMapUrl: 'vendor/', cMapPacked: true }).promise;
         const instructors = [];
         const records = [];
+        const parseWarnings = [];
         const metadata = { fileName: file.name || 'Free Slots.pdf', pages: pdfDoc.numPages };
 
         for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
@@ -104,14 +115,53 @@ const SDIFreeSlotsParser = {
                 const dates = [...dateMap.values()].sort((a, b) => a.cy - b.cy);
                 if (!slots.length || !dates.length) return;
 
+                // Snap tolerance: half the real spacing (see header note),
+                // floored so sparse layouts keep working, capped at the
+                // historical 30/15pt so extraction never gets looser.
+                const colSpacing = slots.length > 1
+                    ? Math.min(...slots.slice(1).map((s, i) => Math.abs(s.cx - slots[i].cx)))
+                    : 60;
+                const rowSpacing = dates.length > 1
+                    ? Math.min(...dates.slice(1).map((d, i) => Math.abs(d.cy - dates[i].cy)))
+                    : 30;
+                const tolX = Math.min(30, Math.max(6, colSpacing / 2));
+                const tolY = Math.min(15, Math.max(4, rowSpacing / 2));
+
                 const occupiedRecords = [];
+                const seenCells = new Set();
                 block.forEach(w => {
                     if (!/^\d{8}$/.test(w.text) || w.x <= 100) return;
                     const slot = slots.reduce((best, s) =>
                         Math.abs(s.cx - w.cx) < Math.abs(best.cx - w.cx) ? s : best, slots[0]);
                     const date = dates.reduce((best, d) =>
                         Math.abs(d.cy - w.cy) < Math.abs(best.cy - w.cy) ? d : best, dates[0]);
-                    if (Math.abs(slot.cx - w.cx) > 30 || Math.abs(date.cy - w.cy) > 15) return;
+                    if (Math.abs(slot.cx - w.cx) > tolX || Math.abs(date.cy - w.cy) > tolY) {
+                        parseWarnings.push({
+                            type: 'FREE_SLOTS_ID_DROPPED',
+                            instructorId: start.instructorId,
+                            instructorName: start.instructorName,
+                            studentId: w.text,
+                            page: pageNum,
+                            messageAr: `⚠️ تنبيه تحليل Free Slots: رقم طالب (${w.text}) لدى المدرب (${start.instructorName || start.instructorId}) لم يطابق أي خلية ضمن التسامح الإحداثي فلم يُسجَّل؛ راجع موضعه في الملف الأصلي.`,
+                            messageEn: `⚠️ Free Slots parse warning: student ID (${w.text}) for instructor (${start.instructorName || start.instructorId}) matched no cell within coordinate tolerance and was not recorded; check its position in the source file.`
+                        });
+                        return;
+                    }
+                    const cellKey = `${date.date}|${slot.slot}`;
+                    if (seenCells.has(cellKey)) {
+                        parseWarnings.push({
+                            type: 'FREE_SLOTS_DUPLICATE_CELL',
+                            instructorId: start.instructorId,
+                            instructorName: start.instructorName,
+                            studentId: w.text,
+                            date: date.date,
+                            slot: slot.slot,
+                            page: pageNum,
+                            messageAr: `⚠️ تنبيه تحليل Free Slots: أكثر من رقم طالب في نفس الخلية لدى المدرب (${start.instructorName || start.instructorId}) بتاريخ ${date.date} حصة ${slot.slot}؛ سُجّلت كلها كما هي وراجع الخلية.`,
+                            messageEn: `⚠️ Free Slots parse warning: multiple student IDs in one cell for instructor (${start.instructorName || start.instructorId}) on ${date.date} slot ${slot.slot}; all kept as-is, review the cell.`
+                        });
+                    }
+                    seenCells.add(cellKey);
                     occupiedRecords.push({
                         instructorId: start.instructorId,
                         instructorName: start.instructorName,
@@ -143,7 +193,7 @@ const SDIFreeSlotsParser = {
         if (!instructors.length) {
             throw new Error('لم يتم العثور على جداول Free Slots في ملف الـ PDF. تأكد من اختيار تقرير Instructor availability - Free Slots.');
         }
-        return this.finalize({ ...metadata, instructors, records });
+        return this.finalize({ ...metadata, instructors, records, warnings: parseWarnings });
     },
 
     async parseMultipleFiles(files) {
@@ -175,7 +225,8 @@ const SDIFreeSlotsParser = {
             fileName: `${parsed.length} ملفات: ${parsed.map(p => p.fileName).join(' + ')}`,
             pages: parsed.reduce((sum, p) => sum + (p.pages || 0), 0),
             instructors: [...instructorMap.values()],
-            records: [...recordMap.values()]
+            records: [...recordMap.values()],
+            warnings: parsed.flatMap(p => p.warnings || [])
         });
     },
 
@@ -211,7 +262,8 @@ const SDIFreeSlotsParser = {
             fileName: [existing.fileName, incoming.fileName].filter(Boolean).join(' + '),
             pages: (existing.pages || 0) + (incoming.pages || 0),
             instructors: [...instructorMap.values()],
-            records
+            records,
+            warnings: incoming.warnings || []
         });
     },
 

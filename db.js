@@ -22,6 +22,8 @@ loadDotEnv();
 let pool = null;
 let enabled = false;
 let lastError = null;
+let lastErrorAt = null;
+let lastSaveAt = null;
 let saveQueue = Promise.resolve();
 let saveGeneration = 0; // يزداد عند تصفير القاعدة حتى لا تُعيد الحفظات المعلّقة بيانات ما قبل المسح
 
@@ -83,6 +85,7 @@ async function initDatabase() {
         return result.rows[0]?.state || null;
     } catch (err) {
         lastError = err.message;
+        lastErrorAt = new Date().toISOString();
         enabled = false;
         console.error('[SDI DB] Neon connection failed; falling back to local JSON:', err.message);
         return null;
@@ -120,15 +123,38 @@ async function saveReportRecords(client, state) {
         });
     }
 
+    // أنواع لم تعد موجودة في الحالة: احذف استيراداتها حتى لا تبقى سجلات قديمة
+    const presentTypes = imports.map(i => i.type);
+    for (const type of ['DAY_PLAN', 'FREE_SLOTS']) {
+        if (!presentTypes.includes(type)) {
+            await client.query('DELETE FROM report_imports WHERE report_type = $1', [type]);
+        }
+    }
+
     for (const item of imports) {
         const key = importKey(item.type, item.fileName, item.dates, item.records);
+        const existing = await client.query(
+            'SELECT import_key FROM report_imports WHERE import_key = $1', [key]
+        );
+        if (existing.rows && existing.rows.length > 0) {
+            // نفس المحتوى تمامًا: لا إعادة كتابة للسجلات، فقط تحديث الوقت
+            // وحذف أي استيرادات أقدم متراكمة لنفس النوع.
+            await client.query(
+                'UPDATE report_imports SET imported_at = now() WHERE import_key = $1', [key]
+            );
+            await client.query(
+                'DELETE FROM report_imports WHERE report_type = $1 AND import_key <> $2',
+                [item.type, key]
+            );
+            continue;
+        }
+        // محتوى جديد: استيراد واحد حالي لكل نوع — حذف القديم (cascade لسجلاته)
+        await client.query('DELETE FROM report_imports WHERE report_type = $1', [item.type]);
         await client.query(
             `INSERT INTO report_imports (import_key, report_type, file_name, report_dates, metadata)
-             VALUES ($1,$2,$3,$4::jsonb,$5::jsonb)
-             ON CONFLICT (import_key) DO UPDATE SET imported_at = now()`,
+             VALUES ($1,$2,$3,$4::jsonb,$5::jsonb)`,
             [key, item.type, item.fileName || '', JSON.stringify(item.dates), JSON.stringify({ records: item.records.length })]
         );
-        await client.query('DELETE FROM report_records WHERE import_key = $1', [key]);
         for (const r of item.records) {
             await client.query(
                 `INSERT INTO report_records
@@ -142,14 +168,15 @@ async function saveReportRecords(client, state) {
     }
 }
 
-function queueSaveState(state, action = '') {
-    if (!enabled || !pool) return;
-    const snapshot = JSON.parse(JSON.stringify(state));
-    const generation = saveGeneration;
-    saveQueue = saveQueue.then(async () => {
-        if (generation !== saveGeneration) return; // حفظ معلّق من قبل تصفير القاعدة: تجاهله حتى لا تعود البيانات الممسوحة
-        const client = await pool.connect();
+const SAVE_MAX_ATTEMPTS = 3;
+
+async function attemptSaveState(snapshot, action, generation) {
+    let lastErr = null;
+    for (let attempt = 1; attempt <= SAVE_MAX_ATTEMPTS; attempt++) {
+        if (generation !== saveGeneration) return; // حفظ معلّق من قبل تصفير القاعدة
+        let client = null;
         try {
+            client = await pool.connect();
             await client.query('BEGIN');
             await client.query(
                 `INSERT INTO app_state (id, version, state, updated_at, updated_by)
@@ -171,14 +198,31 @@ function queueSaveState(state, action = '') {
             await saveReportRecords(client, snapshot);
             await client.query('COMMIT');
             lastError = null;
+            lastErrorAt = null;
+            lastSaveAt = new Date().toISOString();
+            return;
         } catch (err) {
-            await client.query('ROLLBACK').catch(() => {});
+            lastErr = err;
+            if (client) await client.query('ROLLBACK').catch(() => {});
             lastError = err.message;
-            console.error('[SDI DB] Save failed; local JSON fallback remains available:', err.message);
+            lastErrorAt = new Date().toISOString();
+            console.error(`[SDI DB] Save attempt ${attempt}/${SAVE_MAX_ATTEMPTS} failed:`, err.message);
+            if (attempt < SAVE_MAX_ATTEMPTS) {
+                await new Promise(r => setTimeout(r, 250 * attempt));
+            }
         } finally {
-            client.release();
+            if (client) client.release();
         }
-    });
+    }
+    console.error('[SDI DB] Save failed after retries; local JSON fallback remains available:', lastErr && lastErr.message);
+}
+
+function queueSaveState(state, action = '') {
+    if (!enabled || !pool) return Promise.resolve();
+    const snapshot = JSON.parse(JSON.stringify(state));
+    const generation = saveGeneration;
+    saveQueue = saveQueue.then(() => attemptSaveState(snapshot, action, generation));
+    return saveQueue;
 }
 
 /**
@@ -210,10 +254,13 @@ function clearDatabase(emptyState, action = '', poolOverride = null) {
             );
             await client.query('COMMIT');
             lastError = null;
+            lastErrorAt = null;
+            lastSaveAt = new Date().toISOString();
             return { cleared: true };
         } catch (err) {
             await client.query('ROLLBACK').catch(() => {});
             lastError = err.message;
+            lastErrorAt = new Date().toISOString();
             console.error('[SDI DB] Database wipe failed:', err.message);
             return { cleared: false, reason: err.message };
         } finally {
@@ -228,8 +275,18 @@ function databaseStatus() {
         configured: !!process.env.DATABASE_URL,
         connected: enabled,
         provider: process.env.DATABASE_URL ? 'Neon PostgreSQL' : 'Local JSON',
-        lastError
+        lastError,
+        lastErrorAt,
+        lastSaveAt,
+        saveHealthy: !lastError
     };
 }
 
-module.exports = { initDatabase, queueSaveState, clearDatabase, databaseStatus };
+module.exports = {
+    initDatabase, queueSaveState, clearDatabase, databaseStatus,
+    // للاختبارات فقط: حقن pool وهمي وفحص منطق السجلات دون قاعدة حقيقية
+    _internals: {
+        saveReportRecords, importKey,
+        setPoolForTests(mockPool) { pool = mockPool; enabled = !!mockPool; }
+    }
+};

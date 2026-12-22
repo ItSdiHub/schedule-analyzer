@@ -11,6 +11,10 @@
  * - دعم مكان التدريب: Y (Yard / ساحة الباركنج) و R (Road / الشارع).
  * - دعم الحصص المزدوجة: كورس ينتهي بـ D (Double) يعطى الطالب حصتين متتاليتين تلقائياً (Slot S و Slot S+1).
  * - استخراج أرقام القيود وأسماء الطلاب وتوقيت الحصص.
+ * - قاعدة محمود (2026-12-22): طالب له 3 حصص أو أكثر في اليوم الواحد = خطأ
+ *   يُحذَّر منه كمخالفة، لكن الحصص تبقى كما هي ولا تُحذف أبداً. الحصتان مسموحتان.
+ * - خطة مصححة خالية لمدرب+تاريخ محددين تُحمل كعلامة استبدال خالية
+ *   (emptyReplacements) تمسح الشريحة القديمة عند الدمج، ولا تظهر كمدرب وهمي.
  * 
  * تطوير: م/ محمود محمد
  */
@@ -153,28 +157,9 @@ const SDIDayPlanParser = {
                             }
                         }
 
-                        // قاعدة الحصص المزدوجة والحد الأقصى: ممنوع إعطاء أكثر من حصتين (2 حصة) للمتدرب الواحد يومياً
-                        const currentStudentSlots = parsedSessions.filter(s => 
-                            (cleanStudentId && s.studentId === cleanStudentId) ||
-                            (cleanStudentName && s.studentName && s.studentName.replace(/\(حصة مزدوجة تابعة\)\s*/g, '').trim() === cleanStudentName)
-                        );
-
-                        if (currentStudentSlots.length >= 2) {
-                            // المتدرب وصل بالفعل إلى الحد الأقصى المعتمد (حصتان يومياً) - يمنع إعطاؤه أي حصة إضافية ويجب تحذير المستخدم
-                            parsedWarnings.push({
-                                type: 'STUDENT_LIMIT_EXCEEDED',
-                                studentName: cleanStudentName,
-                                studentId: cleanStudentId,
-                                slot: slotNum,
-                                instructorId: instId,
-                                instructorName: instName,
-                                course: courseCode,
-                                messageAr: `⚠️ خطأ وتنبيه رسمي: تم رصد محاولة إعطاء المتدرب (${cleanStudentName} - #${cleanStudentId || 'بدون كود'}) حصة إضافية (حصة ${slotNum}) رغم وصوله للحد الأقصى المعتمد (حصتان فقط يومياً). تم استبعاد الحصة الزائدة وفق لوائح معهد الشارقة للسياقة.`,
-                                messageEn: `⚠️ Policy Warning: Blocked extra class (Slot ${slotNum}) for student (${cleanStudentName} - #${cleanStudentId || 'N/A'}) who already reached 2 sessions.`
-                            });
-                            return;
-                        }
-
+                        // قاعدة 2026-12-22: لا حذف لأي حصة مهما بلغ عدد حصص الطالب
+                        // في اليوم؛ 3 حصص أو أكثر مخالفة تُحذَّر لاحقاً في finalizeDayPlan
+                        // وتبقى الحصص كلها كما هي. الحصتان مسموحتان دون تحذير.
                         parsedSessions.push({
                             slot: slotNum,
                             time: rowTime ? rowTime.str.trim() : '',
@@ -189,11 +174,9 @@ const SDIDayPlanParser = {
                             hasDualStudents: false
                         });
 
-                        // تطبيق قاعدة الحصة المزدوجة (D):
-                        // الحصة المزدوجة تعني حصتين متتاليتين فقط لنفس المتدرب (S و S+1)
-                        // إذا كان لدى الطالب 0 حصص سابقة: يُعطى S و S+1 (حصتان فقط)
-                        // إذا كان لدى الطالب حصة سابقة واحدة بالفعل: يمنع إعطاؤه S+1 لأن ذلك يجعله 3 حصص وهو خطأ جسيم
-                        if (isDouble && currentStudentSlots.length === 0) {
+                        // الحصة المزدوجة (D) تشغل الحصة التالية أيضاً دائماً؛
+                        // إن جعل ذلك الطالب فوق حصتين فهي مخالفة تُحذَّر ولا تُحذف.
+                        if (isDouble) {
                             const nextSlot = slotNum + 1;
                             const existingNext = parsedSessions.find(s => s.slot === nextSlot);
                             if (!existingNext) {
@@ -217,20 +200,19 @@ const SDIDayPlanParser = {
                                 existingNext.isDoublePart1 = false;
                                 existingNext.isDoublePart2 = true;
                                 existingNext.parentSlot = slotNum;
+                            } else {
+                                parsedWarnings.push({
+                                    type: 'DOUBLE_NEXT_SLOT_OCCUPIED',
+                                    studentName: cleanStudentName,
+                                    studentId: cleanStudentId,
+                                    slot: slotNum,
+                                    instructorId: instId,
+                                    instructorName: instName,
+                                    course: courseCode,
+                                    messageAr: `⚠️ تنبيه: الحصة ${slotNum} مزدوجة (D) للمتدرب (${cleanStudentName}) لكن الحصة التالية ${nextSlot} مشغولة بمتدرب آخر لدى نفس المدرب؛ بقيت الحصص كما هي ويجب مراجعة التعارض.`,
+                                    messageEn: `⚠️ Warning: Slot ${slotNum} is Double (D) for student (${cleanStudentName}) but next slot ${nextSlot} is occupied by another student with the same instructor; sessions kept as-is, review the conflict.`
+                                });
                             }
-                        } else if (isDouble && currentStudentSlots.length === 1) {
-                            // تنبيه: الطالب لديه حصة واحدة سابقة والحصة المسجلة الآن D، فيُمنح حصة slotNum فقط ليصل لحصتين ويُمنع من الحصة الثالثة
-                            parsedWarnings.push({
-                                type: 'DOUBLE_EXCEEDED_LIMIT',
-                                studentName: cleanStudentName,
-                                studentId: cleanStudentId,
-                                slot: slotNum,
-                                instructorId: instId,
-                                instructorName: instName,
-                                course: courseCode,
-                                messageAr: `⚠️ خطأ وتنبيه رسمي: الحصة ${slotNum} مسجلة كحصة مزدوجة (D) للمتدرب (${cleanStudentName}) ولكن لديه حصة أخرى مسجلة. وفقاً لقاعدة (2 حصة فقط للشخص)، تم الاكتفاء بحصة ${slotNum} ومنع إضافة حصة تابعة تجنباً لإعطائه 3 حصص.`,
-                                messageEn: `⚠️ Policy Warning: Slot ${slotNum} is Double (D) for student (${cleanStudentName}) with an existing slot. Capped at 2 slots; Part 2 blocked.`
-                            });
                         }
                     }
                 }
@@ -341,7 +323,6 @@ const SDIDayPlanParser = {
 
                         const instName = String(row[nameIdx !== -1 ? nameIdx : 1] || `مدرب ${instId}`).trim();
                         const slotNum = parseInt(row[slotIdx !== -1 ? slotIdx : 2], 10);
-                        if (isNaN(slotNum)) continue;
 
                         const timeVal = String(row[timeIdx !== -1 ? timeIdx : 3] || '').trim();
                         const studentName = String(row[studentIdx !== -1 ? studentIdx : 4] || 'طالب').trim();
@@ -356,6 +337,10 @@ const SDIDayPlanParser = {
 
                         const isDouble = /D$/i.test(courseVal);
 
+                        // صف بمدرب+تاريخ دون حصة = خطة مصححة خالية (علامة استبدال
+                        // تمسح الشريحة القديمة عند الدمج). صف بلا حصة وبلا تاريخ يُتجاهل.
+                        if (isNaN(slotNum) && !/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dateVal)) continue;
+
                         const planKey = `${instId}|${dateVal}`;
                         if (!instructorsMap[planKey]) {
                             instructorsMap[planKey] = {
@@ -366,6 +351,7 @@ const SDIDayPlanParser = {
                                 sessions: []
                             };
                         }
+                        if (isNaN(slotNum)) continue;
 
                         const isMc = /^MC/i.test(courseVal);
                         const cleanStudentName = studentName || 'طالب';
@@ -391,26 +377,8 @@ const SDIDayPlanParser = {
                             }
                         }
 
-                        // قاعدة الحصص المزدوجة والحد الأقصى: ممنوع إعطاء أكثر من حصتين (2 حصة) للمتدرب الواحد يومياً
-                        const currentStudentSlots = instructorsMap[planKey].sessions.filter(s =>
-                            (cleanStudentId && s.studentId === cleanStudentId) ||
-                            (cleanStudentName && s.studentName && s.studentName.replace(/\(حصة مزدوجة تابعة\)\s*/g, '').trim() === cleanStudentName)
-                        );
-
-                        if (currentStudentSlots.length >= 2) {
-                            parsedWarnings.push({
-                                type: 'STUDENT_LIMIT_EXCEEDED',
-                                studentName: cleanStudentName,
-                                studentId: cleanStudentId,
-                                slot: slotNum,
-                                instructorId: instId,
-                                course: courseVal,
-                                messageAr: `⚠️ خطأ وتنبيه رسمي: تم رصد محاولة إعطاء المتدرب (${cleanStudentName} - #${cleanStudentId || 'بدون كود'}) حصة إضافية (حصة ${slotNum}) رغم وصوله للحد الأقصى المعتمد (حصتان يومياً). تم استبعاد الحصة الزائدة وفق لوائح معهد الشارقة للسياقة.`,
-                                messageEn: `⚠️ Policy Warning: Blocked extra class (Slot ${slotNum}) for student (${cleanStudentName} - #${cleanStudentId || 'N/A'}) who already reached 2 sessions.`
-                            });
-                            continue;
-                        }
-
+                        // قاعدة 2026-12-22: لا حذف لأي حصة؛ 3+ حصص للطالب في اليوم
+                        // مخالفة تُحذَّر في finalizeDayPlan وتبقى الحصص كلها.
                         instructorsMap[planKey].sessions.push({
                             slot: slotNum,
                             time: timeVal,
@@ -425,8 +393,8 @@ const SDIDayPlanParser = {
                             hasDualStudents: false
                         });
 
-                        // تطبيق قاعدة الحصة المزدوجة (D): حصتان فقط لنفس المتدرب
-                        if (isDouble && currentStudentSlots.length === 0) {
+                        // الحصة المزدوجة (D) تشغل الحصة التالية أيضاً دائماً.
+                        if (isDouble) {
                             const nextSlot = slotNum + 1;
                             const existingNext = instructorsMap[planKey].sessions.find(s => s.slot === nextSlot);
                             if (!existingNext) {
@@ -450,18 +418,18 @@ const SDIDayPlanParser = {
                                 existingNext.isDoublePart1 = false;
                                 existingNext.isDoublePart2 = true;
                                 existingNext.parentSlot = slotNum;
+                            } else {
+                                parsedWarnings.push({
+                                    type: 'DOUBLE_NEXT_SLOT_OCCUPIED',
+                                    studentName: cleanStudentName,
+                                    studentId: cleanStudentId,
+                                    slot: slotNum,
+                                    instructorId: instId,
+                                    course: courseVal,
+                                    messageAr: `⚠️ تنبيه: الحصة ${slotNum} مزدوجة (D) للمتدرب (${cleanStudentName}) لكن الحصة التالية ${nextSlot} مشغولة بمتدرب آخر لدى نفس المدرب؛ بقيت الحصص كما هي ويجب مراجعة التعارض.`,
+                                    messageEn: `⚠️ Warning: Slot ${slotNum} is Double (D) for student (${cleanStudentName}) but next slot ${nextSlot} is occupied by another student with the same instructor; sessions kept as-is, review the conflict.`
+                                });
                             }
-                        } else if (isDouble && currentStudentSlots.length === 1) {
-                            parsedWarnings.push({
-                                type: 'DOUBLE_EXCEEDED_LIMIT',
-                                studentName: cleanStudentName,
-                                studentId: cleanStudentId,
-                                slot: slotNum,
-                                instructorId: instId,
-                                course: courseVal,
-                                messageAr: `⚠️ خطأ وتنبيه رسمي: الحصة ${slotNum} مسجلة كحصة مزدوجة (D) للمتدرب (${cleanStudentName}) ولكن لديه حصة أخرى مسجلة. وفقاً لقاعدة (2 حصة فقط للشخص)، تم الاكتفاء بحصة ${slotNum} ومنع إضافة حصة تابعة تجنباً لإعطائه 3 حصص.`,
-                                messageEn: `⚠️ Policy Warning: Slot ${slotNum} is Double (D) for student (${cleanStudentName}) with an existing slot. Capped at 2 slots; Part 2 blocked.`
-                            });
                         }
                     }
 
@@ -481,6 +449,27 @@ const SDIDayPlanParser = {
      * إكمال وحساب الإحصائيات العامة لخطة اليوم
      */
     finalizeDayPlan(instructorsPlans, fileName, initialWarnings = []) {
+        // خطط خالية لمدرب+تاريخ محددين = علامات استبدال خالية (خطة مصححة بلا
+        // حصص): تُحمل منفصلة في emptyReplacements لتمسح الشريحة القديمة عند
+        // الدمج، ولا تدخل instructors فلا تظهر كمدرب وهمي في العرض/المقارنة.
+        const emptyReplacements = [];
+        const seenEmptyKeys = new Set();
+        (instructorsPlans || []).forEach(plan => {
+            if (!plan || !plan.instructorId || String(plan.instructorId).startsWith('INST_')) return;
+            const isEmpty = !Array.isArray(plan.sessions) || plan.sessions.length === 0;
+            if (!isEmpty || !plan.date) return;
+            const key = `${String(plan.instructorId).trim()}|${plan.date}`;
+            if (seenEmptyKeys.has(key)) return;
+            seenEmptyKeys.add(key);
+            emptyReplacements.push({
+                instructorId: String(plan.instructorId).trim(),
+                instructorName: plan.instructorName || plan.shortName || '',
+                date: plan.date,
+                sessions: [],
+                isEmptyReplacement: true
+            });
+        });
+
         // تصفية أي مدربين أشباح أو بدون اسم أو بدون رقم وظيفي معتمد
         const validPlans = (instructorsPlans || []).filter(plan => {
             if (!plan) return false;
@@ -490,46 +479,21 @@ const SDIDayPlanParser = {
             return true;
         });
 
-        if (validPlans.length === 0) {
+        // علامة خالية لنفس مدرب+تاريخ له خطة فعلية في نفس الملف: الخطة الفعلية تكسب
+        const validKeys = new Set(validPlans.map(p => `${String(p.instructorId).trim()}|${p.date || ''}`));
+        const finalEmptyReplacements = emptyReplacements.filter(m => !validKeys.has(`${m.instructorId}|${m.date}`));
+
+        if (validPlans.length === 0 && finalEmptyReplacements.length === 0) {
             throw new Error("لم يتم العثور على أي حصص أو مدربين معتمدين في ملف خطة اليوم المرفوع.");
         }
         instructorsPlans = validPlans;
 
         const globalWarnings = [...(initialWarnings || [])];
-        const globalStudentSlotsMap = new Map();
 
-        // 1. فحص وتطبيق قاعدة الحد الأقصى للمتدرب (حصتان فقط يومياً) عبر الخطة بأكملها وكافة المدربين
+        // قاعدة 2026-12-22: الحصص تبقى كلها؛ 3+ حصص للطالب في اليوم مخالفة
+        // تُحذَّر فقط (انظر findDailyLimitViolations). لا حذف هنا إطلاقاً.
         instructorsPlans.forEach(plan => {
-            // أولاً فحص وتطبيق الحد الأقصى داخل جدول المدرب نفسه
             plan.sessions = SDIDayPlanParser.enforceStudentDailyLimit(plan.sessions, globalWarnings, plan);
-
-            // ثانياً فحص التكرار وتجاوز الحد الأقصى عبر المدربين الآخرين
-            const verifiedSessions = [];
-            plan.sessions.forEach(s => {
-                const rawName = s.studentName ? s.studentName.replace(/\(حصة مزدوجة تابعة\)\s*/g, '').trim() : '';
-                const stKey = `${plan.date || ''}|${(s.studentId && s.studentId.trim()) ? s.studentId.trim() : rawName}`;
-
-                if (stKey) {
-                    const existingCount = globalStudentSlotsMap.get(stKey) || 0;
-                    if (existingCount >= 2) {
-                        // المتدرب وصل بالفعل إلى الحد الأقصى المعتمد (حصتان يومياً)
-                        globalWarnings.push({
-                            type: 'STUDENT_LIMIT_EXCEEDED',
-                            studentName: rawName || stKey,
-                            studentId: s.studentId || '',
-                            slot: s.slot,
-                            instructorId: plan.instructorId,
-                            instructorName: plan.shortName || plan.instructorName,
-                            messageAr: `⚠️ خطأ وتنبيه رسمي: تم استبعاد الحصة ${s.slot} للمتدرب (${rawName || stKey}) لدى المدرب (${plan.shortName || plan.instructorName})؛ لتجاوز الحد الأقصى المعتمد (حصتان فقط للمتدرب يومياً وفق لوائح المعهد).`,
-                            messageEn: `⚠️ Policy Warning: Blocked extra session (Slot ${s.slot}) for student (${rawName || stKey}) with instructor (${plan.shortName || plan.instructorName}) exceeding 2 daily sessions limit.`
-                        });
-                        return; // لا تضف الحصة
-                    }
-                    globalStudentSlotsMap.set(stKey, existingCount + 1);
-                }
-                verifiedSessions.push(s);
-            });
-            plan.sessions = verifiedSessions;
 
             // استيراد بيانات الملاك التدريبي المعتمد وقواعد المشرف ومساعد المدرب
             if (typeof SDIMasterRoster !== 'undefined') {
@@ -582,27 +546,45 @@ const SDIDayPlanParser = {
             });
         });
 
-        const defaultDate = instructorsPlans[0]?.date || new Date().toLocaleDateString('ar-AE');
+        const defaultDate = instructorsPlans[0]?.date || finalEmptyReplacements[0]?.date || new Date().toLocaleDateString('ar-AE');
 
-        // إزالة أي تحذيرات مكررة بنفس رقم الحصة والمتدرب
+        // مخالفات 3+ حصص في اليوم (Day Plan) كتحذيرات صريحة، والحصص باقية
+        const dailyLimitViolations = SDIDayPlanParser.findDailyLimitViolations(
+            { instructors: instructorsPlans, date: defaultDate }, null);
+        dailyLimitViolations.forEach(v => globalWarnings.push({
+            type: 'STUDENT_DAILY_LIMIT_EXCEEDED',
+            source: v.source,
+            studentName: v.studentName,
+            studentId: v.studentId,
+            date: v.date,
+            count: v.count,
+            sessions: v.sessions,
+            messageAr: v.messageAr,
+            messageEn: v.messageEn
+        }));
+
+        // إزالة أي تحذيرات مكررة
         const uniqueWarnings = [];
         const seenWarnKeys = new Set();
         globalWarnings.forEach(w => {
-            const key = `${w.type}_${w.studentId || w.studentName}_${w.slot}_${w.instructorId || ''}`;
+            const key = `${w.type}_${w.source || ''}_${w.studentId || w.studentName}_${w.date || w.slot || ''}_${w.instructorId || ''}`;
             if (!seenWarnKeys.has(key)) {
                 seenWarnKeys.add(key);
                 uniqueWarnings.push(w);
             }
         });
 
+        const planDates = [...new Set(instructorsPlans.map(p => p.date).filter(Boolean))];
         return {
             success: true,
             fileName: fileName,
             date: defaultDate,
-            dates: [...new Set(instructorsPlans.map(p => p.date).filter(Boolean))],
+            dates: planDates.length ? planDates : [...new Set(finalEmptyReplacements.map(m => m.date))],
             instructors: instructorsPlans,
+            emptyReplacements: finalEmptyReplacements,
             warnings: uniqueWarnings,
             hasWarnings: uniqueWarnings.length > 0,
+            dailyLimitViolations,
             stats: {
                 totalInstructors: instructorsPlans.length,
                 totalSessions: totalSessions,
@@ -623,8 +605,9 @@ const SDIDayPlanParser = {
      * instructor/date is kept.
      */
     mergeParsed(existing, incoming) {
+        const incomingMarkers = incoming?.emptyReplacements || [];
         if (!existing?.instructors?.length) return incoming;
-        if (!incoming?.instructors?.length) return existing;
+        if (!incoming?.instructors?.length && !incomingMarkers.length) return existing;
         const byInstructorDate = new Map();
         const put = (plan, fallbackDate) => {
             const copy = JSON.parse(JSON.stringify(plan));
@@ -632,12 +615,22 @@ const SDIDayPlanParser = {
             byInstructorDate.set(`${String(copy.instructorId).trim()}|${copy.date}`, copy);
         };
         existing.instructors.forEach(plan => put(plan, existing.date));
-        incoming.instructors.forEach(plan => put(plan, incoming.date));
+        // خطة مصححة خالية تمسح شريحة المدرب+التاريخ القديمة صراحة
+        const clearedSlices = [];
+        incomingMarkers.forEach(marker => {
+            const key = `${String(marker.instructorId).trim()}|${marker.date}`;
+            if (byInstructorDate.delete(key)) clearedSlices.push(marker);
+        });
+        (incoming.instructors || []).forEach(plan => put(plan, incoming.date));
+        const plans = [...byInstructorDate.values()];
+        // إن مُسحت كل الشرائح، مرّر العلامات حتى لا يرفض finalize النتيجة الخالية
         const merged = this.finalizeDayPlan(
-            [...byInstructorDate.values()],
+            plans.length ? plans : incomingMarkers,
             [existing.fileName, incoming.fileName].filter(Boolean).join(' + ')
         );
         merged.date = incoming.date || merged.date;
+        merged.emptyReplacements = []; // العلامات استُهلكت في هذا الدمج
+        merged.clearedSlices = clearedSlices;
         return merged;
     },
 
@@ -673,7 +666,7 @@ const SDIDayPlanParser = {
                 } else {
                     continue; // تخطي الملفات غير المدعومة
                 }
-                if (res && res.instructors && res.instructors.length > 0) {
+                if (res && ((res.instructors && res.instructors.length > 0) || (res.emptyReplacements && res.emptyReplacements.length > 0))) {
                     parsedResults.push(res);
                     fileNames.push(f.name);
                 }
@@ -686,14 +679,26 @@ const SDIDayPlanParser = {
             throw new Error("فشل استخراج أي بيانات صالحة من الملفات المرفوعة.");
         }
 
-        // دمج المدربين من كافة الملفات المرفوعة
+        // دمج المدربين من كافة الملفات المرفوعة بالترتيب: علامة خطة خالية
+        // تمسح ما قبلها لنفس مدرب+تاريخ، وخطة فعلية بعدها تلغي العلامة.
         const mergedInstructorsMap = {};
+        const pendingEmptyMarkers = {};
+        const combinedWarnings = [];
         let defaultDate = parsedResults[0]?.date || '';
 
         parsedResults.forEach(res => {
             if (res.date && !defaultDate) defaultDate = res.date;
+            (res.warnings || [])
+                .filter(w => w.type !== 'STUDENT_DAILY_LIMIT_EXCEEDED') // تُعاد حسابها في finalize
+                .forEach(w => combinedWarnings.push(w));
+            (res.emptyReplacements || []).forEach(marker => {
+                const key = `${String(marker.instructorId).trim()}|${marker.date}`;
+                delete mergedInstructorsMap[key];
+                pendingEmptyMarkers[key] = marker;
+            });
             (res.instructors || []).forEach(inst => {
                 const key = `${String(inst.instructorId).trim()}|${inst.date || res.date || ''}`;
+                delete pendingEmptyMarkers[key];
                 if (!mergedInstructorsMap[key]) {
                     mergedInstructorsMap[key] = {
                         ...inst,
@@ -724,26 +729,25 @@ const SDIDayPlanParser = {
             });
         });
 
-        const mergedList = Object.values(mergedInstructorsMap);
+        const mergedList = [...Object.values(mergedInstructorsMap), ...Object.values(pendingEmptyMarkers)];
         mergedList.forEach(inst => {
             if (!inst.date && defaultDate) inst.date = defaultDate;
         });
         const combinedTitle = `${fileNames.length} ملفات: ${fileNames.join(' + ')}`;
-        const finalPlan = this.finalizeDayPlan(mergedList, combinedTitle);
+        const finalPlan = this.finalizeDayPlan(mergedList, combinedTitle, combinedWarnings);
         if (defaultDate) finalPlan.date = defaultDate;
         return finalPlan;
     },
 
     /**
-     * تدقيق وتطهير الحصص وضمان قاعدة الحصص المزدوجة:
-     * - الحصة المزدوجة حصتان متتاليتان فقط لنفس المتدرب (S و S+1).
-     * - ممنوع إعطاء أكثر من حصتين (2 حصة) للمتدرب الواحد يومياً.
-     * - منع أي تكرار أو تسلسل غير مقصود لحصص تالية.
+     * إزالة تكرار نفس رقم الحصة داخل خطة مدرب واحد فقط (مع دمج الطالب الثاني
+     * في حصص الدراجة بالساحة). لا حذف لأي حصة بسبب عدد حصص الطالب في اليوم:
+     * قاعدة 2026-12-22 أن 3+ حصص مخالفة تُحذَّر وتبقى الحصص (الحصتان مسموحتان).
+     * الاسم القديم enforceStudentDailyLimit محفوظ للتوافق.
      */
     enforceStudentDailyLimit(sessions, warningsOut = null, planContext = null) {
         if (!Array.isArray(sessions) || sessions.length === 0) return [];
-        
-        // 1. إزالة أي تكرار لنفس رقم الحصة
+
         const slotMap = new Map();
         sessions.forEach(s => {
             if (!slotMap.has(s.slot)) {
@@ -759,40 +763,92 @@ const SDIDayPlanParser = {
             }
         });
 
-        const uniqueSessions = Array.from(slotMap.values()).sort((a, b) => a.slot - b.slot);
+        return Array.from(slotMap.values()).sort((a, b) => a.slot - b.slot);
+    },
 
-        // 2. فحص وتطبيق الحد الأقصى للمتدرب (حصتان فقط يومياً)
-        const studentCountMap = new Map();
-        const verifiedSessions = [];
-
-        for (const s of uniqueSessions) {
-            const rawName = s.studentName ? s.studentName.replace(/\(حصة مزدوجة تابعة\)\s*/g, '').trim() : '';
-            const stKey = `${planContext?.date || ''}|${(s.studentId && s.studentId.trim()) ? s.studentId.trim() : rawName}`;
-            
-            if (stKey) {
-                const curCount = studentCountMap.get(stKey) || 0;
-                if (curCount >= 2) {
-                    // المتدرب وصل بالفعل إلى الحد الأقصى المعتمد (حصتان يومياً)
-                    if (warningsOut && Array.isArray(warningsOut)) {
-                        warningsOut.push({
-                            type: 'STUDENT_LIMIT_EXCEEDED',
-                            studentName: rawName || stKey,
-                            studentId: s.studentId || '',
-                            slot: s.slot,
-                            instructorId: planContext?.instructorId || '',
-                            instructorName: planContext?.shortName || planContext?.instructorName || '',
-                            messageAr: `⚠️ خطأ وتنبيه رسمي: تم استبعاد الحصة ${s.slot} للمتدرب (${rawName || stKey})؛ تجاوز الحد الأقصى (حصتان يومياً فقط).`,
-                            messageEn: `⚠️ Policy Warning: Excluded slot ${s.slot} for student (${rawName || stKey}); exceeded 2 daily classes limit.`
-                        });
-                    }
-                    continue;
-                }
-                studentCountMap.set(stKey, curCount + 1);
+    /**
+     * مخالفات الحد اليومي: طالب له 3 حصص أو أكثر في اليوم الواحد = خطأ يجب
+     * التحذير منه، والحصص تبقى ولا تُحذف. الحصتان مسموحتان بلا تحذير.
+     * يحسب من Day Plan (عبر كل المدربين) ومن Free Slots records حيثما ينطبق.
+     * طالبان في حصة واحدة (motorcycle dual) يُحسب كلٌّ منهما مرة واحدة لتلك
+     * الحصة، ولا يُحسب الطالب نفسه مرتين لنفس الحصة. الحصة المزدوجة D بحصتيها
+     * (Part1+Part2) تُحسب حصتين.
+     * @returns {Array<{source,studentId,studentName,date,count,sessions,instructors,slots,messageAr,messageEn}>}
+     */
+    findDailyLimitViolations(dayPlanData, freeSlotsData) {
+        const cleanName = n => String(n || '').replace(/\(حصة مزدوجة تابعة\)\s*/g, '').trim();
+        const groups = new Map();
+        const add = (source, studentId, studentName, date, entry) => {
+            const id = String(studentId || '').trim();
+            const name = cleanName(studentName);
+            const who = id || name;
+            if (!who || !date) return;
+            const key = `${source}|${date}|${who}`;
+            if (!groups.has(key)) {
+                groups.set(key, { source, studentId: id, studentName: name, date, sessions: [] });
             }
-            verifiedSessions.push(s);
-        }
+            const group = groups.get(key);
+            if (!group.studentName && name) group.studentName = name;
+            group.sessions.push(entry);
+        };
 
-        return verifiedSessions;
+        (dayPlanData?.instructors || []).forEach(plan => {
+            const date = plan.date || dayPlanData.date || '';
+            (plan.sessions || []).forEach(s => {
+                const seenInSession = new Set();
+                [
+                    { id: s.studentId, name: s.studentName },
+                    { id: s.student2Id, name: s.student2Name }
+                ].forEach(st => {
+                    const who = String(st.id || '').trim() || cleanName(st.name);
+                    if (!who || seenInSession.has(who)) return;
+                    seenInSession.add(who);
+                    add('DAY_PLAN', st.id, st.name, date, {
+                        instructorId: String(plan.instructorId || ''),
+                        instructorName: plan.shortName || plan.instructorName || '',
+                        slot: s.slot
+                    });
+                });
+            });
+        });
+
+        const seenCells = new Set();
+        (freeSlotsData?.records || []).forEach(r => {
+            const id = String(r.studentId || '').trim();
+            if (!id) return;
+            // نفس الخلية مكررة في السجلات تُحسب مرة واحدة
+            const cell = `${r.instructorId}|${r.date}|${r.slot}|${id}`;
+            if (seenCells.has(cell)) return;
+            seenCells.add(cell);
+            add('FREE_SLOTS', id, r.studentName || '', r.date || '', {
+                instructorId: String(r.instructorId || ''),
+                instructorName: r.instructorName || '',
+                slot: r.slot
+            });
+        });
+
+        return [...groups.values()]
+            .filter(g => g.sessions.length >= 3)
+            .map(g => {
+                g.sessions.sort((a, b) => a.slot - b.slot);
+                const count = g.sessions.length;
+                const instructors = [...new Set(g.sessions.map(s => s.instructorName || `#${s.instructorId}`))];
+                const slots = g.sessions.map(s => s.slot);
+                const detailAr = g.sessions.map(s => `${s.instructorName || '#' + s.instructorId} (حصة ${s.slot})`).join('، ');
+                const detailEn = g.sessions.map(s => `${s.instructorName || '#' + s.instructorId} (slot ${s.slot})`).join(', ');
+                const sourceAr = g.source === 'DAY_PLAN' ? 'خطة اليوم Day Plan' : 'Free Slots';
+                const sourceEn = g.source === 'DAY_PLAN' ? 'Day Plan' : 'Free Slots';
+                const whoAr = `${g.studentName || 'طالب'}${g.studentId ? ` (#${g.studentId})` : ''}`;
+                return {
+                    ...g,
+                    count,
+                    instructors,
+                    slots,
+                    messageAr: `⚠️ مخالفة حد الحصتين: الطالب ${whoAr} له ${count} حصص بتاريخ ${g.date} في ${sourceAr}: ${detailAr}. الحصص باقية كما هي ويجب مراجعة المخالفة (المسموح حصتان فقط في اليوم).`,
+                    messageEn: `⚠️ Daily-limit violation: student ${whoAr} has ${count} sessions on ${g.date} in ${sourceEn}: ${detailEn}. Sessions are kept as-is; review required (maximum 2 per day).`
+                };
+            })
+            .sort((a, b) => `${a.date}|${a.studentId}`.localeCompare(`${b.date}|${b.studentId}`));
     },
 
     /**

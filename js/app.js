@@ -54,9 +54,15 @@ class SDIReportApp {
         // بعد «مسح جميع البيانات وتصفير القاعدة» لا تعود البيانات الافتراضية عند إعادة التحميل
         this.dataWiped = localStorage.getItem('sdi_data_wiped') === '1';
         this.serverVersion = null;
+        // طابور المزامنة: لا تُرسل مزامنة ثانية بنسخة قديمة قبل إقرار الأولى
+        this.syncInFlight = false;
+        this.pendingSync = null;
+        this.syncAckTimer = null;
         const saved = localStorage.getItem('sdi_instructors_custom');
-        const defaultInsts = this.dataWiped ? [] : ((typeof OFFICIAL_INSTRUCTORS !== 'undefined') ? JSON.parse(JSON.stringify(OFFICIAL_INSTRUCTORS)) : []);
-        this.instructors = this.safeJsonParse(saved, defaultInsts);
+        // لا تعود بيانات العيّنة (OFFICIAL_INSTRUCTORS) كملف رسمي معتمد عند غياب
+        // localStorage: نبدأ فارغين بانتظار INIT_STATE من الخادم (الإنتاج يرسلها
+        // دائماً)، ومحلياً دون خادم تظهر حالة فارغة تطلب رفع ملف.
+        this.instructors = this.safeJsonParse(saved, []);
         // تطهير فوري واستبعاد أي مدربين أشباح أو بدون أسماء معتمدة
         if (Array.isArray(this.instructors)) {
             this.instructors = this.instructors.filter(i => 
@@ -105,21 +111,25 @@ class SDIReportApp {
         this.isWsConnected = false;
         this.onlineUsersCount = 1;
         this.reconnectTimer = null;
-        this.activeFileName = this.dataWiped ? "لا يوجد ملف نشط (تم مسح جميع البيانات وتصفير القاعدة)" : "Instructor Availability.pdf (الملف الرسمي المعتمد)";
-        this.activeFileTime = this.dataWiped ? "" : "⚡ تم التحليل اللحظي المباشر";
+        this.activeFileName = this.dataWiped
+            ? "لا يوجد ملف نشط (تم مسح جميع البيانات وتصفير القاعدة)"
+            : (this.instructors.length > 0
+                ? "بيانات محفوظة محلياً (بانتظار حالة الخادم)"
+                : "لم يتم الرفع بعد — ارفع ملف Availability أو انتظر حالة الخادم");
+        this.activeFileTime = "";
 
         // بيانات خطة اليوم الرسمية (Instructor Day Plan) والمقارنة
         const savedDayPlan = localStorage.getItem('sdi_day_plan_data');
-        const defaultPlan = this.dataWiped ? null : ((typeof DEFAULT_DAY_PLAN_DATA !== 'undefined') ? JSON.parse(JSON.stringify(DEFAULT_DAY_PLAN_DATA)) : null);
-        this.dayPlanData = this.safeJsonParse(savedDayPlan, defaultPlan);
+        // عيّنة خطة اليوم لا تُعرض كملف رسمي عند غياب localStorage (انظر أعلاه)
+        this.dayPlanData = this.safeJsonParse(savedDayPlan, null);
         if (this.dayPlanData && Array.isArray(this.dayPlanData.instructors)) {
             this.dayPlanData.instructors = this.dayPlanData.instructors.filter(i => 
                 i && i.instructorId && !String(i.instructorId).startsWith('INST_') && 
                 i.instructorName && !String(i.instructorName).includes('undefined')
             );
         }
-        this.dayPlanFileName = localStorage.getItem('sdi_day_plan_filename') || (this.dayPlanData?.fileName || (this.dataWiped ? "لم يتم الرفع بعد" : "Instructor Day Plan.pdf (الملف الرسمي المعتمد)"));
-        this.dayPlanFileTime = localStorage.getItem('sdi_day_plan_filetime') || (this.dataWiped ? "" : "⚡ تم التحليل اللحظي المباشر");
+        this.dayPlanFileName = localStorage.getItem('sdi_day_plan_filename') || (this.dayPlanData?.fileName || "لم يتم الرفع بعد");
+        this.dayPlanFileTime = localStorage.getItem('sdi_day_plan_filetime') || "";
 
         this.freeSlotsData = this.safeJsonParse(localStorage.getItem('sdi_free_slots_data'), null);
         this.freeSlotsFileName = localStorage.getItem('sdi_free_slots_filename') || 'لم يتم الرفع بعد';
@@ -154,6 +164,33 @@ class SDIReportApp {
         try { this.setupEventListeners(); } catch (e) { console.error('setupEventListeners error:', e); }
         try { this.initRealtimeConnection(); } catch (e) { console.warn('initRealtimeConnection note:', e); }
         try { this.listenToStorageEvents(); } catch (e) { console.warn('listenToStorageEvents note:', e); }
+        // إظهار فشل حفظ قاعدة البيانات بدل مروره صامتًا
+        this._dbErrorShown = null;
+        try {
+            this.checkDatabaseHealth();
+            setInterval(() => this.checkDatabaseHealth(), 60000);
+        } catch (e) { console.warn('checkDatabaseHealth note:', e); }
+    }
+
+    async checkDatabaseHealth() {
+        try {
+            const res = await fetch('/api/info');
+            if (!res.ok) return;
+            const info = await res.json();
+            const db = info.database || {};
+            if (db.configured && db.lastError) {
+                const key = `${db.lastError}|${db.lastErrorAt || ''}`;
+                if (this._dbErrorShown !== key) {
+                    this._dbErrorShown = key;
+                    this.showToast(this.lang === 'ar'
+                        ? `⚠️ تحذير: فشل الحفظ في قاعدة البيانات (Neon): ${db.lastError}. البيانات محفوظة محليًا على الخادم وستُعاد المحاولة، لكن لا تعتمد على النسخة السحابية حتى يختفي هذا التحذير.`
+                        : `⚠️ Warning: database (Neon) save failed: ${db.lastError}. Data is kept in the server local fallback and saving is retried.`);
+                }
+            } else if (this._dbErrorShown) {
+                this._dbErrorShown = null;
+                this.showToast(this.lang === 'ar' ? '✅ عاد الحفظ في قاعدة البيانات للعمل.' : '✅ Database saving is healthy again.');
+            }
+        } catch (e) { /* الخادم غير متاح: شارة الاتصال تُظهر ذلك */ }
     }
 
     /* ================= 🌐 محرك اللغات والترجمة الثنائية (Bilingual Engine) ================= */
@@ -244,13 +281,33 @@ class SDIReportApp {
                         this.updateRealtimeBadge(true, this.onlineUsersCount);
                         this.updateNetworkModalUrls();
 
-                        if (data.payload && Array.isArray(data.payload.instructors) && (data.payload.instructors.length > 0 || data.payload.wiped)) {
-                            this.handleRemoteStateUpdate(data.payload, 'الاتصال بالخادم المركزي', false);
+                        // حالة الخادم هي المرجع عند الاتصال حتى لو فارغة:
+                        // لا تبقى بيانات محلية/عيّنة مكانها
+                        if (data.payload && Array.isArray(data.payload.instructors)) {
+                            this.handleRemoteStateUpdate(data.payload, 'الاتصال بالخادم المركزي', false, true);
                         }
                     } else if (data.type === 'STATE_UPDATED') {
                         if (data.senderId !== this.clientId && data.payload) {
                             this.handleRemoteStateUpdate(data.payload, data.action || 'تحديث البيانات من مستخدم متصل', true);
                         }
+                    } else if (data.type === 'STATE_SAVED') {
+                        // إقرار الخادم بالحفظ: حدّث النسخة ثم أرسل أحدث مزامنة معلّقة
+                        const ackVersion = (typeof data.version === 'number') ? data.version
+                            : (typeof data.payload?.version === 'number' ? data.payload.version : null);
+                        if (ackVersion !== null && (this.serverVersion === null || ackVersion > this.serverVersion)) {
+                            this.serverVersion = ackVersion;
+                        }
+                        this.finishSyncInFlight();
+                    } else if (data.type === 'STATE_REJECTED') {
+                        // نسختنا كانت قديمة: طبّق حالة الخادم المرسلة ونبّه المستخدم
+                        this.pendingSync = null;
+                        this.finishSyncInFlight();
+                        if (data.payload && Array.isArray(data.payload.instructors)) {
+                            this.handleRemoteStateUpdate(data.payload, 'رفض الخادم لنسخة قديمة', false, true);
+                        }
+                        this.showToast(this.lang === 'ar'
+                            ? '⚠️ كانت نسختك قديمة فرفض الخادم الحفظ؛ تمت إعادة تحميل أحدث حالة من الخادم. أعد تطبيق تغييرك إن لزم.'
+                            : '⚠️ Your copy was stale and the server rejected the save; the latest server state was reloaded. Re-apply your change if needed.');
                     } else if (data.type === 'ONLINE_USERS_COUNT') {
                         this.onlineUsersCount = data.count || 1;
                         this.updateRealtimeBadge(this.isWsConnected, this.onlineUsersCount);
@@ -262,6 +319,8 @@ class SDIReportApp {
 
             this.ws.onclose = () => {
                 this.isWsConnected = false;
+                // لا يبقى طابور المزامنة معلّقاً بانتظار إقرار لن يصل
+                this.finishSyncInFlight();
                 this.updateRealtimeBadge(false, 1);
                 console.warn('[SDI Realtime] Disconnected. Reconnecting in 3s...');
                 clearTimeout(this.reconnectTimer);
@@ -323,9 +382,18 @@ class SDIReportApp {
         this.updateActiveFileBar();
     }
 
-    handleRemoteStateUpdate(newPayload, actionDescription = '', notifyUser = true) {
+    handleRemoteStateUpdate(newPayload, actionDescription = '', notifyUser = true, authoritative = false) {
         if (!newPayload || !Array.isArray(newPayload.instructors)) return;
-        if (typeof newPayload.version === 'number') this.serverVersion = newPayload.version;
+        // بث قديم (BroadcastChannel/STATE_UPDATED برقم أصغر) يُتجاهل تماماً:
+        // serverVersion لا يتراجع أبداً. INIT_STATE/STATE_REJECTED مرجعيان.
+        if (!authoritative && typeof newPayload.version === 'number' &&
+            typeof this.serverVersion === 'number' && newPayload.version < this.serverVersion) {
+            return;
+        }
+        if (typeof newPayload.version === 'number' &&
+            (authoritative || this.serverVersion === null || newPayload.version > this.serverVersion)) {
+            this.serverVersion = newPayload.version;
+        }
 
         // بث المسح الكامل: كل عميل متصل يمسح بياناته المحلية أيضاً
         if (newPayload.wiped) {
@@ -419,7 +487,8 @@ class SDIReportApp {
             localStorage.setItem('sdi_instructors_custom', JSON.stringify(this.instructors));
         }
 
-        const payload = {
+        // لقطة ثابتة حتى لا تتغير الحمولة المعلّقة بتعديلات لاحقة
+        const payload = JSON.parse(JSON.stringify({
             instructors: this.instructors,
             activeFileName: this.activeFileName,
             activeFileTime: this.activeFileTime,
@@ -432,7 +501,32 @@ class SDIReportApp {
             wiped: this.dataWiped === true && this.instructors.length === 0,
             version: this.serverVersion,
             action: actionDescription
-        };
+        }));
+
+        if (this.broadcastChannel) {
+            this.broadcastChannel.postMessage({
+                clientId: this.clientId,
+                payload: payload,
+                action: actionDescription
+            });
+        }
+
+        // تسلسل المزامنات: أثناء انتظار إقرار الأولى نحتفظ بأحدث payload فقط،
+        // فلا تُرسل مزامنة ثانية بنسخة قديمة وتُرفض أو تكتب فوق الأحدث.
+        if (this.syncInFlight) {
+            this.pendingSync = { payload, action: actionDescription };
+            return;
+        }
+        this.sendSyncPayload(payload, actionDescription);
+    }
+
+    sendSyncPayload(payload, actionDescription) {
+        payload.version = this.serverVersion;
+        this.syncInFlight = true;
+        // مهلة أمان: إن لم يصل إقرار (خادم أقدم مثلاً) لا يتجمد الطابور للأبد؛
+        // أي رفض لاحق بنسخة قديمة يعالجه مسار STATE_REJECTED/409.
+        clearTimeout(this.syncAckTimer);
+        this.syncAckTimer = setTimeout(() => this.finishSyncInFlight(), 10000);
 
         if (this.ws && this.ws.readyState === WebSocket.OPEN) {
             this.ws.send(JSON.stringify({
@@ -446,15 +540,37 @@ class SDIReportApp {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ ...payload, clientId: this.clientId, action: actionDescription })
-            }).catch(e => console.warn('[SDI Realtime] REST sync error:', e));
+            }).then(async (res) => {
+                const body = await res.json().catch(() => ({}));
+                if (res.status === 409 && body.state && Array.isArray(body.state.instructors)) {
+                    // نسخة قديمة: طبّق حالة الخادم ونبّه المستخدم
+                    this.pendingSync = null;
+                    this.handleRemoteStateUpdate(body.state, 'رفض الخادم لنسخة قديمة', false, true);
+                    this.showToast(this.lang === 'ar'
+                        ? '⚠️ كانت نسختك قديمة فرفض الخادم الحفظ؛ تمت إعادة تحميل أحدث حالة من الخادم. أعد تطبيق تغييرك إن لزم.'
+                        : '⚠️ Your copy was stale and the server rejected the save; the latest server state was reloaded. Re-apply your change if needed.');
+                    return;
+                }
+                const ackVersion = (typeof body.version === 'number') ? body.version
+                    : (typeof body.state?.version === 'number' ? body.state.version : null);
+                if (res.ok && ackVersion !== null &&
+                    (this.serverVersion === null || ackVersion > this.serverVersion)) {
+                    this.serverVersion = ackVersion;
+                }
+            }).catch(e => console.warn('[SDI Realtime] REST sync error:', e))
+              .finally(() => this.finishSyncInFlight());
         }
+    }
 
-        if (this.broadcastChannel) {
-            this.broadcastChannel.postMessage({
-                clientId: this.clientId,
-                payload: payload,
-                action: actionDescription
-            });
+    finishSyncInFlight() {
+        clearTimeout(this.syncAckTimer);
+        this.syncAckTimer = null;
+        if (!this.syncInFlight && !this.pendingSync) return;
+        this.syncInFlight = false;
+        if (this.pendingSync) {
+            const next = this.pendingSync;
+            this.pendingSync = null;
+            this.sendSyncPayload(next.payload, next.action);
         }
     }
 
@@ -4211,6 +4327,30 @@ class SDIReportApp {
                 throw new Error("لم يتم العثور على أي جداول تدريب أو مدربين معتمدين في هذا الملف.");
             }
 
+            // رفع Availability جزئي: الاستبدال الكامل بملف فيه مدربون أقل بوضوح
+            // من الحاليين (أقل من النصف، أو غياب 3 مدربين حاليين فأكثر) يحتاج
+            // تأكيداً صريحاً حتى لا يمسح رفعٌ جزئي بقية المدربين بالخطأ.
+            const currentInstructors = this.instructors || [];
+            if (currentInstructors.length >= 4) {
+                const parsedIds = new Set(parsedInstructors.map(i => String(i.id).trim()));
+                const missingCurrent = currentInstructors.filter(i => !parsedIds.has(String(i.id).trim()));
+                const clearlyPartial = parsedInstructors.length < currentInstructors.length / 2 || missingCurrent.length >= 3;
+                if (missingCurrent.length > 0 && clearlyPartial) {
+                    const missingNames = missingCurrent.slice(0, 5).map(i => i.shortName || i.name).join('، ')
+                        + (missingCurrent.length > 5 ? ` +${missingCurrent.length - 5}` : '');
+                    const confirmMsg = this.lang === 'ar'
+                        ? `⚠️ تنبيه رفع جزئي: الملف الجديد فيه ${parsedInstructors.length} مدرب فقط مقابل ${currentInstructors.length} حالياً، وسيغيب ${missingCurrent.length} مدرب حالي (${missingNames}).\n\nالاستبدال الكامل سيمسح الغائبين من النظام. هل تريد المتابعة؟`
+                        : `⚠️ Partial upload warning: the new file has only ${parsedInstructors.length} instructors vs ${currentInstructors.length} current; ${missingCurrent.length} current instructor(s) will be missing (${missingNames}).\n\nFull replacement will remove them. Continue?`;
+                    if (!window.confirm(confirmMsg)) {
+                        if (loadingModal) loadingModal.style.display = 'none';
+                        this.showToast(this.lang === 'ar'
+                            ? '↩️ أُلغي الرفع الجزئي وبقيت البيانات الحالية كما هي.'
+                            : '↩️ Partial upload cancelled; current data kept unchanged.');
+                        return;
+                    }
+                }
+            }
+
             // 1. فحص وتأكيد تسجيل المدربين وإضافة الأسماء غير المسجلة تلقائياً في سجل النظام المعتمد
             let masterRoster = [];
             try {
@@ -4219,9 +4359,9 @@ class SDIReportApp {
             } catch (e) {}
 
             if (!Array.isArray(masterRoster) || masterRoster.length === 0) {
-                masterRoster = (typeof OFFICIAL_INSTRUCTORS !== 'undefined')
-                    ? JSON.parse(JSON.stringify(OFFICIAL_INSTRUCTORS))
-                    : [];
+                // البذرة من المدربين الحاليين الفعليين فقط؛ بيانات العيّنة لا
+                // تحوّل أي مدرب إلى «مسجل رسمياً» ولا تصبح بيانات رسمية
+                masterRoster = JSON.parse(JSON.stringify(this.instructors || []));
             }
 
             const newlyAddedInstructors = [];
@@ -4338,6 +4478,17 @@ class SDIReportApp {
 
             this.showToast(toastMsg);
 
+            // تحذيرات محلل Availability (قيم افتراضية / D عند آخر حصة) تصل للواجهة
+            const avParseWarnings = parsedInstructors.flatMap(i => i.parseWarnings || []);
+            if (avParseWarnings.length > 0) {
+                console.warn('[SDI Availability parse warnings]', avParseWarnings);
+                setTimeout(() => {
+                    this.showToast(this.lang === 'ar'
+                        ? `⚠️ ${avParseWarnings.length} تنبيه تحليل في ملف Availability: ${avParseWarnings[0].messageAr}`
+                        : `⚠️ ${avParseWarnings.length} Availability parse warning(s): ${avParseWarnings[0].messageEn}`);
+                }, 1200);
+            }
+
             setTimeout(() => {
                 const promptMsg = (this.lang === 'ar')
                     ? `📋 هل تود أيضاً رفع ملف خطة اليوم المقابل (Instructor Day Plan) لإجراء المقارنة ورصد الحصص المثبتة يدوياً (Fixed)؟ انقر على زر "رفع خطة اليوم" بالأعلى.`
@@ -4407,12 +4558,13 @@ class SDIReportApp {
         }
 
         if (type === 'default') {
-            // الخيار 3: استعادة البيانات الافتراضية الأولية (9 مدربين)
+            // الخيار 3: استعادة بيانات العيّنة الأولية بطلب صريح من المستخدم،
+            // موسومة بوضوح كعيّنة لا كملف رسمي معتمد
             this.instructors = JSON.parse(JSON.stringify(OFFICIAL_INSTRUCTORS));
             this.selectedInstId = this.instructors[0]?.id || null;
             this.activePeriodFilter = 'all';
-            this.activeFileName = "Instructor Availability.pdf (الملف الرسمي المعتمد)";
-            this.activeFileTime = "⚡ تم التحليل اللحظي المباشر";
+            this.activeFileName = "بيانات عيّنة (استعادة افتراضية) — ليست ملف Availability رسمياً";
+            this.activeFileTime = "⚡ بيانات عيّنة للتجربة فقط";
 
             const activeFileNameEl = document.getElementById('active-file-name');
             const activeFileTimeEl = document.getElementById('active-file-time');
@@ -4420,15 +4572,19 @@ class SDIReportApp {
             if (activeFileTimeEl) activeFileTimeEl.innerText = this.activeFileTime;
 
             try {
-                await fetch('/api/reset', {
+                const res = await fetch('/api/reset', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ type: 'default' })
                 });
+                const result = await res.json().catch(() => ({}));
+                const v = (typeof result.state?.version === 'number') ? result.state.version
+                    : (typeof result.version === 'number' ? result.version : null);
+                if (v !== null) this.serverVersion = v;
             } catch (e) {}
 
-            this.syncStateWithServer("استعادة البيانات الأولية المعتمدة (9 مدربين)");
-            this.showToast("↩️ تمت استعادة البيانات الرسمية الأولية بنجاح.");
+            this.syncStateWithServer("استعادة بيانات العيّنة الأولية (ليست ملفاً رسمياً)");
+            this.showToast("↩️ تمت استعادة بيانات العيّنة الأولية (ليست ملفاً رسمياً). ارفع ملف Availability الفعلي للعمل الرسمي.");
             this.refresh();
             return;
         }
@@ -4464,16 +4620,61 @@ class SDIReportApp {
         if (activeFileTimeEl) activeFileTimeEl.innerText = this.activeFileTime;
 
         try {
-            await fetch('/api/reset', {
+            const res = await fetch('/api/reset', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ type: 'slots' })
             });
+            const result = await res.json().catch(() => ({}));
+            const v = (typeof result.state?.version === 'number') ? result.state.version
+                : (typeof result.version === 'number' ? result.version : null);
+            if (v !== null) this.serverVersion = v;
         } catch (e) {}
 
         this.syncStateWithServer("تصفير وتفريغ كافة الحصص التدريبية (0% إشغال)");
         this.showToast("✨ تم بنجاح تصفير وتفريغ كافة الحصص بالكامل (0% إشغال) لدى جميع المستخدمين المتصلين!");
         this.refresh();
+    }
+
+    // مخالفات 3+ حصص في اليوم من Day Plan وFree Slots (قاعدة 2026-12-22):
+    // تحذير واضح فقط، الحصص تبقى ولا تُحذف، والحصتان مسموحتان.
+    dailyLimitViolations() {
+        if (typeof SDIDayPlanParser === 'undefined' || !SDIDayPlanParser.findDailyLimitViolations) return [];
+        return SDIDayPlanParser.findDailyLimitViolations(this.dayPlanData, this.freeSlotsData);
+    }
+
+    renderDailyLimitViolationsHtml(violations) {
+        if (!violations || violations.length === 0) return '';
+        const isAr = this.lang === 'ar';
+        const items = violations.map(v => `
+            <li style="margin-bottom: 8px; display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.5;">
+                <span style="color: #dc2626; font-size: 16px; flex-shrink: 0; line-height: 1;">🚫</span>
+                <span style="color: #7f1d1d;"><strong>${this.escapeHtml(isAr ? v.messageAr : v.messageEn)}</strong></span>
+            </li>`).join('');
+        return `
+            <div style="background: #fef2f2; border: 2px solid #ef4444; border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(239,68,68,0.12);">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid #fecaca; padding-bottom: 10px;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span style="font-size: 26px;">⚠️</span>
+                        <div>
+                            <strong style="color: #991b1b; font-size: 15px; display: block;">
+                                ${isAr ? `مخالفة حد الحصتين: طالب له 3 حصص أو أكثر في اليوم الواحد - [${violations.length} مخالفة]` : `Daily-limit violation: student with 3+ sessions in one day - [${violations.length}]`}
+                            </strong>
+                            <span style="font-size: 12px; color: #b91c1c;">
+                                ${isAr
+                                    ? 'المسموح حصتان فقط في اليوم. الحصص الزائدة باقية كما هي دون حذف، ويجب مراجعة كل مخالفة وتصحيحها في المصدر.'
+                                    : 'Maximum 2 sessions per day. Excess sessions are kept as-is (not deleted); review and correct each violation at the source.'}
+                            </span>
+                        </div>
+                    </div>
+                    <span style="background: #dc2626; color: white; padding: 4px 14px; border-radius: 20px; font-size: 12px; font-weight: 800;">
+                        ${violations.length} ${isAr ? 'مخالفة للمراجعة' : 'violations to review'}
+                    </span>
+                </div>
+                <ul style="margin: 0; padding-${isAr ? 'right' : 'left'}: 10px; list-style-type: none;">
+                    ${items}
+                </ul>
+            </div>`;
     }
 
     /* ================= 5. تصيير لوحة مقارنة خطة اليوم (Instructor Day Plan vs Availability) ================= */
@@ -4550,7 +4751,7 @@ class SDIReportApp {
                             <span>📋</span> ${this.t('btnUploadDayPlan')}
                         </button>
                         <button class="btn btn-outline" onclick="app.loadDefaultDayPlanSample()">
-                            <span>✨</span> ${isAr ? 'تحميل عينة خطة اليوم الرسمية (11/10/2026 - 4 مدربين)' : 'Load Official Sample Day Plan (11/10/2026)'}
+                            <span>✨</span> ${isAr ? 'تحميل بيانات عيّنة خطة اليوم (ليست ملفاً رسمياً)' : 'Load sample Day Plan data (not an official file)'}
                         </button>
                     </div>
                 </div>
@@ -4573,42 +4774,10 @@ class SDIReportApp {
             }
         }
 
-        // راية تحذيرات وتجاوزات الحد الأقصى للمتدرب (حصتان يومياً)
-        let warningsBannerHtml = '';
-        if (comparison.warnings && comparison.warnings.length > 0) {
-            const warnListItems = comparison.warnings.map(w => `
-                <li style="margin-bottom: 8px; display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.5;">
-                    <span style="color: #dc2626; font-size: 16px; flex-shrink: 0; line-height: 1;">🚫</span>
-                    <span style="color: #7f1d1d;"><strong>${isAr ? w.messageAr : w.messageEn}</strong></span>
-                </li>
-            `).join('');
-
-            warningsBannerHtml = `
-                <div style="background: #fef2f2; border: 2px solid #ef4444; border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(239,68,68,0.12);">
-                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid #fecaca; padding-bottom: 10px;">
-                        <div style="display: flex; align-items: center; gap: 10px;">
-                            <span style="font-size: 26px;">⚠️</span>
-                            <div>
-                                <strong style="color: #991b1b; font-size: 15px; display: block;">
-                                    ${isAr ? `تنبيه ومخالفة لوائح المعهد: تجاوز الحد الأقصى للمتدرب (حصتان يومياً) - [${comparison.warnings.length} مخالفة]` : `SDI Policy Violation: Student Daily Limit Exceeded (2 Classes Max) - [${comparison.warnings.length} warnings]`}
-                                </strong>
-                                <span style="font-size: 12px; color: #b91c1c;">
-                                    ${isAr 
-                                        ? 'القاعدة الصارمة: لا يُسمح للمتدرب الواحد بأخذ أكثر من حصتين (2 حصة فقط يومياً) سواء متفرقة أو حصص مزدوجة (D). تم حظر واستبعاد الحصص الزائدة تلقائياً لتحقيق دقة النظام والالتزام بلوائح المعهد.' 
-                                        : 'Strict SDI Rule: A student cannot take more than 2 classes per day (individual or double D). Excess slots were blocked automatically to ensure compliance.'}
-                                </span>
-                            </div>
-                        </div>
-                        <span style="background: #dc2626; color: white; padding: 4px 14px; border-radius: 20px; font-size: 12px; font-weight: 800;">
-                            ${comparison.warnings.length} ${isAr ? 'حصة مستبعدة' : 'blocked sessions'}
-                        </span>
-                    </div>
-                    <ul style="margin: 0; padding-${isAr ? 'right' : 'left'}: 10px; list-style-type: none;">
-                        ${warnListItems}
-                    </ul>
-                </div>
-            `;
-        }
+        // راية مخالفات 3+ حصص في اليوم: تظهر هنا عند غياب Free Slots،
+        // وداخل قسم الثلاثية عند وجوده (حتى لا تتكرر الراية مرتين)
+        const limitViolations = this.dailyLimitViolations();
+        const warningsBannerHtml = this.freeSlotsData ? '' : this.renderDailyLimitViolationsHtml(limitViolations);
 
         // كروت المؤشرات العامة للمقارنة
         const kpisHtml = `
@@ -4666,14 +4835,14 @@ class SDIReportApp {
                     </div>
                 </div>
 
-                ${comparison.warnings && comparison.warnings.length > 0 ? `
+                ${limitViolations.length > 0 ? `
                 <div class="comparison-kpi-card" style="border-color: #ef4444; background: #fff5f5;">
                     <div class="comparison-kpi-icon" style="background: #fee2e2; color: #dc2626;">🚫</div>
                     <div>
-                        <div class="comparison-kpi-num" style="color: #dc2626;">${comparison.warnings.length}</div>
+                        <div class="comparison-kpi-num" style="color: #dc2626;">${limitViolations.length}</div>
                         <div class="comparison-kpi-label">
-                            ${isAr ? 'تجاوز حد الحصتين' : 'Limit Violations'}
-                            <span style="font-size: 10px; color: #991b1b; display: block;">${isAr ? '(محظورة ومستبعدة)' : '(Blocked)'}</span>
+                            ${isAr ? 'مخالفات 3+ حصص/يوم' : '3+ sessions/day violations'}
+                            <span style="font-size: 10px; color: #991b1b; display: block;">${isAr ? '(تبقى الحصص وتُراجَع)' : '(kept, review)'}</span>
                         </div>
                     </div>
                 </div>
@@ -4912,6 +5081,19 @@ class SDIReportApp {
             this.showToast(this.lang === 'ar'
                 ? `🎉 تم تحليل ودمج Free Slots: ${this.freeSlotsData.stats.totalInstructors} مدرب، ${this.freeSlotsData.stats.occupied} مشغولة، ${this.freeSlotsData.stats.free} خالية، التواريخ المحفوظة: ${this.freeSlotsData.dates.join(', ')}.`
                 : `🎉 Free Slots parsed and merged: ${this.freeSlotsData.stats.totalInstructors} instructors, ${this.freeSlotsData.stats.occupied} occupied, ${this.freeSlotsData.stats.free} free, saved dates: ${this.freeSlotsData.dates.join(', ')}.`);
+            const freeViolations = this.dailyLimitViolations().filter(v => v.source === 'FREE_SLOTS');
+            if (freeViolations.length > 0) {
+                setTimeout(() => this.showToast(this.lang === 'ar'
+                    ? `⚠️ مخالفة حد الحصتين في Free Slots: ${freeViolations.length} طالب له 3 حصص أو أكثر في اليوم. الحصص باقية كما هي ويجب مراجعتها في قسم المقارنة.`
+                    : `⚠️ Daily-limit violation in Free Slots: ${freeViolations.length} student(s) with 3+ sessions in one day. Sessions kept as-is; review in the comparison section.`), 1500);
+            }
+            const freeParseWarnings = this.freeSlotsData.warnings || [];
+            if (freeParseWarnings.length > 0) {
+                console.warn('[SDI Free Slots parse warnings]', freeParseWarnings);
+                setTimeout(() => this.showToast(this.lang === 'ar'
+                    ? `⚠️ ${freeParseWarnings.length} تنبيه تحليل في Free Slots: ${freeParseWarnings[0].messageAr}`
+                    : `⚠️ ${freeParseWarnings.length} Free Slots parse warning(s): ${freeParseWarnings[0].messageEn}`), 2600);
+            }
         } catch (err) {
             console.error(err);
             alert((this.lang === 'ar' ? 'خطأ أثناء تحليل Free Slots: ' : 'Free Slots parse error: ') + err.message);
@@ -4966,7 +5148,8 @@ class SDIReportApp {
             ['📋', isAr ? 'Day Plan + Free Slots' : 'Day Plan + Free Slots', s.DAY_PLAN_FREE_MATCH_AV_MISSING || 0, '#2563eb'],
             ['⚠️', isAr ? 'أخطاء تحتاج مراجعة' : 'Errors', result.overlapErrors, '#dc2626'],
             ['⬜', isAr ? 'خالية نهائيًا' : 'Finally free', s.ALL_EMPTY_FREE || 0, '#64748b'],
-            ['🔢', isAr ? 'خلايا المدربين المشتركين' : 'Overlap cells', result.overlapCells, '#09296b']
+            ['🔢', isAr ? 'خلايا المدربين المشتركين' : 'Overlap cells', result.overlapCells, '#09296b'],
+            ['🚫', isAr ? 'مخالفات 3+ حصص/يوم' : '3+ sessions/day', (result.dailyLimitViolations || []).length, '#dc2626']
         ];
         const cardsHtml = cards.map(([icon, label, num, color]) => `
             <div class="comparison-kpi-card">
@@ -5014,6 +5197,7 @@ class SDIReportApp {
                     </div>
                 </div>
                 <div class="comparison-kpi-grid" style="margin-top:16px;">${cardsHtml}</div>
+                ${this.renderDailyLimitViolationsHtml(result.dailyLimitViolations || this.dailyLimitViolations())}
                 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0;">
                     <select class="form-control" style="width:auto;" onchange="app.setThreeWayDate(this.value)">${dateOptions}</select>
                     ${[['exceptions', isAr ? 'الاستثناءات' : 'Exceptions'], ['errors', isAr ? 'الأخطاء فقط' : 'Errors only'], ['all', isAr ? 'الكل' : 'All']].map(([v, label]) =>
@@ -5259,23 +5443,23 @@ class SDIReportApp {
         setTimeout(() => window.print(), 300);
     }
 
-    /* ================= تحميل عينة خطة اليوم الرسمية ================= */
+    /* ================= تحميل بيانات عيّنة خطة اليوم (بطلب صريح، ليست رسمية) ================= */
     loadDefaultDayPlanSample() {
         if (typeof DEFAULT_DAY_PLAN_DATA !== 'undefined') {
             this.dayPlanData = JSON.parse(JSON.stringify(DEFAULT_DAY_PLAN_DATA));
-            this.dayPlanFileName = this.dayPlanData.fileName;
-            this.dayPlanFileTime = "⚡ تم التحميل الفوري";
+            this.dayPlanFileName = `${this.dayPlanData.fileName || 'Day Plan'} — بيانات عيّنة (ليست ملفاً رسمياً)`;
+            this.dayPlanFileTime = "⚡ بيانات عيّنة للتجربة فقط";
             localStorage.setItem('sdi_day_plan_data', JSON.stringify(this.dayPlanData));
             localStorage.setItem('sdi_day_plan_filename', this.dayPlanFileName);
             localStorage.setItem('sdi_day_plan_filetime', this.dayPlanFileTime);
             // تطبيق واعتماد الحصص فورياً في الجدول التفاعلي بحيث تسجل الحصص الإضافية كـ (مشغول - Fixed)
             this.applyPlanToSchedule('all', true);
 
-            this.syncStateWithServer("تحميل عينة خطة اليوم المعتمدة وتثبيت الحصص اليدوية (مشغول - Fixed)");
+            this.syncStateWithServer("تحميل بيانات عيّنة خطة اليوم (ليست ملفاً رسمياً) وتثبيت الحصص اليدوية (مشغول - Fixed)");
             this.refresh();
-            this.showToast(this.lang === 'ar' 
-                ? "✅ تم تحميل خطة اليوم وتسجيل الحصص اليدوية كـ (مشغول - Fixed) في المحرر التفاعلي!" 
-                : "✅ Loaded official Day Plan and recorded extra slots as (Occupied - Fixed) in interactive editor!");
+            this.showToast(this.lang === 'ar'
+                ? "✅ تم تحميل بيانات عيّنة خطة اليوم (ليست ملفاً رسمياً) وتسجيل الحصص اليدوية كـ (مشغول - Fixed) في المحرر التفاعلي!"
+                : "✅ Loaded sample Day Plan data (not an official file) and recorded extra slots as (Occupied - Fixed) in interactive editor!");
         }
     }
 
@@ -5352,13 +5536,27 @@ class SDIReportApp {
                 : `🎉 Day Plan (${displayFileName}) parsed! Found ${parsedDayPlan.stats.totalSessions} sessions (${parsedDayPlan.stats.yardSessions} Yard / ${parsedDayPlan.stats.roadSessions} Road), and ${extraCount} manual extra sessions.`;
             this.showToast(msg);
 
-            if (parsedDayPlan.hasWarnings && parsedDayPlan.warnings?.length > 0) {
+            const dpViolations = this.dailyLimitViolations().filter(v => v.source === 'DAY_PLAN');
+            if (dpViolations.length > 0) {
                 setTimeout(() => {
-                    const warnMsg = (this.lang === 'ar')
-                        ? `⚠️ تنبيه رسمي: تم رصد ${parsedDayPlan.warnings.length} مخالفة لتجاوز حد الحصتين للمتدرب، وتم حظر واستبعاد الحصص الزائدة تلقائياً وفق لوائح المعهد.`
-                        : `⚠️ Policy Warning: Detected ${parsedDayPlan.warnings.length} student limit violations. Excess sessions blocked automatically.`;
-                    this.showToast(warnMsg);
+                    this.showToast(this.lang === 'ar'
+                        ? `⚠️ مخالفة حد الحصتين: ${dpViolations.length} طالب له 3 حصص أو أكثر في اليوم في خطة اليوم. بقيت الحصص كلها كما هي دون حذف ويجب مراجعة المخالفة في قسم المقارنة.`
+                        : `⚠️ Daily-limit violation: ${dpViolations.length} student(s) with 3+ sessions in one day in the Day Plan. All sessions kept as-is; review in the comparison section.`);
                 }, 2200);
+            }
+            const otherDpWarnings = (parsedDayPlan.warnings || []).filter(w => w.type !== 'STUDENT_DAILY_LIMIT_EXCEEDED');
+            if (otherDpWarnings.length > 0) {
+                console.warn('[SDI Day Plan parse warnings]', otherDpWarnings);
+                setTimeout(() => this.showToast(this.lang === 'ar'
+                    ? `⚠️ ${otherDpWarnings.length} تنبيه تحليل في خطة اليوم: ${otherDpWarnings[0].messageAr}`
+                    : `⚠️ ${otherDpWarnings.length} Day Plan parse warning(s): ${otherDpWarnings[0].messageEn}`), 3400);
+            }
+            if (parsedDayPlan.clearedSlices?.length > 0) {
+                const clearedText = parsedDayPlan.clearedSlices
+                    .map(m => `${m.instructorName || '#' + m.instructorId} (${m.date})`).join('، ');
+                setTimeout(() => this.showToast(this.lang === 'ar'
+                    ? `🧹 خطة مصححة خالية: مُسحت الخطة القديمة لـ ${clearedText}.`
+                    : `🧹 Corrected empty plan: cleared the previous plan for ${clearedText}.`), 1200);
             }
         } catch (err) {
             if (loadingModal) loadingModal.style.display = 'none';
