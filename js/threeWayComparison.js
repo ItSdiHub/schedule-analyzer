@@ -55,9 +55,21 @@ const SDIThreeWayComparison = {
         AV_DAY_PLAN_OCCUPIED_FREE_EMPTY_ERROR: ['مشغولة في Availability/Day Plan وخالية في Free Slots — خطأ يحتاج مراجعة', 'Occupied in Availability/Day Plan, free in Free Slots — review']
     },
 
+    // مخالفات 3+ حصص في اليوم (قاعدة 2026-12-22): تحذير فقط، الحصص تبقى.
+    // التنفيذ الأساسي في SDIDayPlanParser.findDailyLimitViolations.
+    findDailyLimitViolations(dayPlanData, freeSlotsData) {
+        if (typeof SDIDayPlanParser !== 'undefined' && SDIDayPlanParser.findDailyLimitViolations) {
+            return SDIDayPlanParser.findDailyLimitViolations(dayPlanData, freeSlotsData);
+        }
+        return [];
+    },
+
     compare(availabilityInstructors, dayPlanData, freeSlotsData) {
         if (!freeSlotsData || !Array.isArray(freeSlotsData.instructors) || !freeSlotsData.instructors.length) {
-            return { hasData: false, rows: [], stats: {}, message: 'يرجى رفع تقرير Free Slots.' };
+            return {
+                hasData: false, rows: [], stats: {}, message: 'يرجى رفع تقرير Free Slots.',
+                dailyLimitViolations: this.findDailyLimitViolations(dayPlanData, freeSlotsData)
+            };
         }
         const availById = new Map((availabilityInstructors || []).map(i => [String(i.id), i]));
         const freeMap = new Map();
@@ -102,7 +114,10 @@ const SDIThreeWayComparison = {
                                 : ['SUN-TUE-THU', 'SAT-THU', 'DAILY', 'SAT-FRI', 'FRI-SAT'].includes(days);
                             if (!inGroup) return;
                             const isDouble = /D$/i.test(st.course || '');
-                            if (st.slot === slot || (isDouble && st.slot + 1 === slot)) {
+                            // D عند آخر حصة في الوردية لا تتجاوز لوردية أخرى
+                            const doubleNextInShift = isDouble && st.slot + 1 === slot &&
+                                (typeof availInst.maxSlot !== 'number' || st.slot + 1 <= availInst.maxSlot);
+                            if (st.slot === slot || doubleNextInShift) {
                                 const id = String(st.id || st.studentId || '').trim();
                                 if (id) availEntries.push({ id, startDate: st.startDate || st.startDt || '', course: st.course || '' });
                                 const id2 = String(st.student2Id || '').trim();
@@ -180,7 +195,8 @@ const SDIThreeWayComparison = {
             dates: [...new Set(rows.map(r => r.date))],
             dayPlanDates: [...new Set((dayPlanData?.instructors || []).map(p => p.date || dayPlanData.date).filter(Boolean))],
             errors: rows.filter(r => r.isError).length,
-            overlapErrors: overlapRows.filter(r => r.isError).length
+            overlapErrors: overlapRows.filter(r => r.isError).length,
+            dailyLimitViolations: this.findDailyLimitViolations(dayPlanData, freeSlotsData)
         };
     }
 };

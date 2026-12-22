@@ -94,13 +94,16 @@ const SDIPdfParser = {
                     const slotNum = parseInt(slotTimeMatch[1], 10);
                     const timeStr = `${slotTimeMatch[2]}-${slotTimeMatch[3]}`;
 
-                    // أيام التدريب
+                    // أيام التدريب — عند غيابها تُستخدم SAT-THU افتراضياً مع
+                    // تسجيل تحذير يصل لنتيجة التحليل/الواجهة بدل الصمت
                     const daysMatch = line.match(/\b(SAT-MON-WED|SUN-TUE-THU|SAT-THU|FRI-SAT|SAT-FRI|DAILY)\b/i);
                     const days = daysMatch ? daysMatch[1].toUpperCase() : 'SAT-THU';
+                    const daysDefaulted = !daysMatch;
 
-                    // نوع الدورة
+                    // نوع الدورة — عند غيابها تُستخدم دورة افتراضية مع تحذير
                     const courseMatch = line.match(/\b(LM[FA]M?\d*\w*|MC[FA]?M?\d*\w*|HT[FA]?M?\d*\w*)\b/i);
                     const course = courseMatch ? courseMatch[1].toUpperCase() : 'LMFM30R';
+                    const courseDefaulted = !courseMatch;
 
                     // رقم ملف الطالب
                     const idMatch = line.match(/\b(2[4-9]\d{6,7}|\d{7,8})\b/);
@@ -125,7 +128,9 @@ const SDIPdfParser = {
                         slot: slotNum,
                         time: timeStr,
                         startDate: dateMatches[0] || '',
-                        lastStartDate: dateMatches[dateMatches.length - 1] || ''
+                        lastStartDate: dateMatches[dateMatches.length - 1] || '',
+                        daysDefaulted: daysDefaulted,
+                        courseDefaulted: courseDefaulted
                     });
                 }
             }
@@ -332,6 +337,33 @@ const SDIPdfParser = {
                 });
             }
 
+            // تحذيرات التحليل لهذا المدرب (قيم افتراضية / D عند آخر حصة)
+            const parseWarnings = [];
+            const defaultedDays = studentsList.filter(st => st.daysDefaulted);
+            if (defaultedDays.length) {
+                parseWarnings.push({
+                    type: 'DEFAULT_DAYS_USED',
+                    instructorId: p.id,
+                    instructorName: p.name,
+                    count: defaultedDays.length,
+                    slots: defaultedDays.map(st => st.slot),
+                    messageAr: `⚠️ تنبيه تحليل Availability: لم تُقرأ أيام التدريب لـ ${defaultedDays.length} حصة لدى المدرب (${p.name || p.id}) في الحصص (${defaultedDays.map(st => st.slot).join(', ')})، فاستُخدمت SAT-THU افتراضياً. راجع الملف الأصلي.`,
+                    messageEn: `⚠️ Availability parse warning: training days were not read for ${defaultedDays.length} session(s) of instructor (${p.name || p.id}) at slot(s) (${defaultedDays.map(st => st.slot).join(', ')}); SAT-THU was assumed. Check the source file.`
+                });
+            }
+            const defaultedCourses = studentsList.filter(st => st.courseDefaulted);
+            if (defaultedCourses.length) {
+                parseWarnings.push({
+                    type: 'DEFAULT_COURSE_USED',
+                    instructorId: p.id,
+                    instructorName: p.name,
+                    count: defaultedCourses.length,
+                    slots: defaultedCourses.map(st => st.slot),
+                    messageAr: `⚠️ تنبيه تحليل Availability: لم يُقرأ كود الدورة لـ ${defaultedCourses.length} حصة لدى المدرب (${p.name || p.id}) في الحصص (${defaultedCourses.map(st => st.slot).join(', ')})، فاستُخدمت LMFM30R افتراضياً. راجع الملف الأصلي.`,
+                    messageEn: `⚠️ Availability parse warning: course code was not read for ${defaultedCourses.length} session(s) of instructor (${p.name || p.id}) at slot(s) (${defaultedCourses.map(st => st.slot).join(', ')}); LMFM30R was assumed. Check the source file.`
+                });
+            }
+
             // 4. إسقاط حجوزات الطلاب مع تفاصيل الطالب
             studentsList.forEach(st => {
                 const sObj = fullSchedule.find(s => s.slot === st.slot);
@@ -368,8 +400,21 @@ const SDIPdfParser = {
                         sObj.sunDetails = Object.assign({}, studentDetails);
                     }
 
-                    // الدورة المنتهية بـ D حصة مزدوجة: تشغل الحصة التالية أيضاً
-                    if (/D$/i.test(st.course || '')) {
+                    // الدورة المنتهية بـ D حصة مزدوجة: تشغل الحصة التالية أيضاً،
+                    // لكن D عند آخر حصة في الوردية لا تتجاوز لوردية/يوم آخر:
+                    // تُثبَّت داخل الوردية (لا توسّع beyond maxSlot) مع تحذير.
+                    if (/D$/i.test(st.course || '') && st.slot + 1 > maxSlot) {
+                        parseWarnings.push({
+                            type: 'DOUBLE_AT_LAST_SLOT',
+                            instructorId: p.id,
+                            instructorName: p.name,
+                            slot: st.slot,
+                            maxSlot: maxSlot,
+                            studentId: st.id || st.studentId || '',
+                            messageAr: `⚠️ تنبيه: حصة مزدوجة (D) عند آخر حصة في الوردية (حصة ${st.slot}، نهاية الوردية ${maxSlot}) لدى المدرب (${p.name || p.id})؛ لم تُمدَّد للحصة ${st.slot + 1} خارج الوردية وبقيت داخلها فقط. راجع الجدول.`,
+                            messageEn: `⚠️ Warning: Double (D) at the last slot of the shift (slot ${st.slot}, shift ends ${maxSlot}) for instructor (${p.name || p.id}); not extended to slot ${st.slot + 1} outside the shift. Review the schedule.`
+                        });
+                    } else if (/D$/i.test(st.course || '')) {
                         const nextObj = fullSchedule.find(s => s.slot === st.slot + 1);
                         if (nextObj) {
                             const part2 = Object.assign({}, studentDetails, {
@@ -445,7 +490,8 @@ const SDIPdfParser = {
                 reportPage: Math.floor(index / 2) + 1,
                 slotsRows: slotsRows,
                 fullSchedule: fullSchedule,
-                students: studentsList
+                students: studentsList,
+                parseWarnings: parseWarnings
             };
         });
     },

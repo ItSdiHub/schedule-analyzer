@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node tests/three-way.test.js && node tests/merge-uploads.test.js && node tests/wipe.test.js"
+    "test": "node tests/three-way.test.js && node tests/merge-uploads.test.js && node tests/wipe.test.js && node tests/audit-client.test.js && node tests/audit-server.test.js"
   },
   "keywords": [],
   "type": "commonjs",
