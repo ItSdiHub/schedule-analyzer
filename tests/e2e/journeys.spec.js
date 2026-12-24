@@ -153,6 +153,33 @@ test('interactive editor renders filter buttons and days table as real elements'
     expect(text).not.toContain('period-filter-btn');
 });
 
+test('modals share one design system: sizes, centering, Esc close', async ({ page }) => {
+    await page.goto('/');
+    await waitForAppReady(page);
+    const cases = [
+        ['#network-share-modal', '.modal-box', 640, () => window.app.showNetworkShareModal()],
+        ['#reset-confirm-modal', '.modal-box', 640, () => window.app.showModal(document.getElementById('reset-confirm-modal'))],
+        ['#instructor-coding-modal', '.sdi-modal-card', 640, () => window.app.openInstructorModal('create')],
+        ['#users-modal', '.sdi-modal-card', 820, () => window.app.openUsersModal()],
+        ['#users-modal', '.sdi-modal-card', 440, () => window.app.openChangePasswordModal()]
+    ];
+    for (const [sel, cardSel, width, open] of cases) {
+        await page.evaluate(open);
+        const modal = page.locator(sel);
+        await expect(modal).toBeVisible();
+        await page.waitForTimeout(350); // let the open animation settle
+        const box = await modal.locator(cardSel).boundingBox();
+        const vp = page.viewportSize();
+        expect(Math.round(box.width)).toBe(width);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
+        expect(box.y + box.height).toBeLessThanOrEqual(vp.height);
+        await page.keyboard.press('Escape');
+        await expect(modal).toBeHidden();
+    }
+});
+
 test('users: admin creates a viewer, viewer is view-only, password change and logout work', async ({ page }) => {
     // Admin creates a viewer from the management modal
     await page.locator('#manage-users-btn').click();
