@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Unit tests + lint (Node 22)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Unit tests
+        run: npm test
+      # Lint is non-blocking for now: the legacy browser code carries
+      # pre-existing warnings (see README "Lint debt"). Tighten once the
+      # count reaches zero; do not let it silently grow.
+      - name: Lint (non-blocking)
+        continue-on-error: true
+        run: npm run lint
+
+  e2e:
+    name: Playwright E2E (non-blocking)
+    runs-on: ubuntu-latest
+    # Optional until the journey specs land and prove stable in CI.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run E2E tests
+        run: npm run test:e2e
+        env:
+          E2E_APP_USERNAME: e2e
+          E2E_APP_PASSWORD: e2e-test-only-password
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
