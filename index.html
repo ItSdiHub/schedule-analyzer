@@ -161,10 +161,10 @@
 
         <!-- ================= التقرير الأول: لوحة المؤشرات الإحصائية (صفحتان A4) ================= -->
         <section id="view-report-1" class="report-view-container" role="tabpanel" aria-labelledby="tab-btn-r1" tabindex="0">
-            <div class="no-print" style="background: white; padding: 12px 16px; border-radius: 8px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+            <div class="no-print" style="background: var(--bg-surface); padding: 12px 16px; border-radius: 8px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
                 <div>
-                    <strong style="color: #0f172a; font-size: 15px;" data-i18n="r1BannerTitle">📊 التقرير الأول: لوحة المؤشرات الإحصائية</strong>
-                    <div style="font-size: 12px; color: #64748b;" data-i18n="r1BannerSub">مطابق بنسبة 100% للتقرير المعتمد (الصفحة 1: المؤشرات وفئات التدريب | الصفحة 2: ملخص أداء المدربين)</div>
+                    <strong style="color:var(--text-main); font-size: 15px;" data-i18n="r1BannerTitle">📊 التقرير الأول: لوحة المؤشرات الإحصائية</strong>
+                    <div style="font-size: 12px; color:var(--text-muted);" data-i18n="r1BannerSub">مطابق بنسبة 100% للتقرير المعتمد (الصفحة 1: المؤشرات وفئات التدريب | الصفحة 2: ملخص أداء المدربين)</div>
                 </div>
                 <button class="btn btn-success btn-sm" data-action="print-report" data-print-type="report1" data-i18n="r1BannerBtn">🖨️ حفظ كـ PDF الآن (صفحتان)</button>
             </div>
@@ -175,10 +175,10 @@
 
         <!-- ================= التقرير الثاني: التقرير التفصيلي للحصص الفارغة (5 صفحات A4) ================= -->
         <section id="view-report-2" class="report-view-container" style="display: none;" role="tabpanel" aria-labelledby="tab-btn-r2" tabindex="0">
-            <div class="no-print" style="background: white; padding: 12px 16px; border-radius: 8px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+            <div class="no-print" style="background: var(--bg-surface); padding: 12px 16px; border-radius: 8px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
                 <div>
-                    <strong style="color: #0f172a; font-size: 15px;" data-i18n="r2BannerTitle">🗓️ التقرير الثاني: التقرير التفصيلي للحصص الفارغة (موزع حسب الأيام)</strong>
-                    <div style="font-size: 12px; color: #64748b;" data-i18n="r2BannerSub">مطابق بنسبة 100% للتقرير المعتمد (مقسم لجميع المدربين المستخرجين من الملف في نفس الوقت)</div>
+                    <strong style="color:var(--text-main); font-size: 15px;" data-i18n="r2BannerTitle">🗓️ التقرير الثاني: التقرير التفصيلي للحصص الفارغة (موزع حسب الأيام)</strong>
+                    <div style="font-size: 12px; color:var(--text-muted);" data-i18n="r2BannerSub">مطابق بنسبة 100% للتقرير المعتمد (مقسم لجميع المدربين المستخرجين من الملف في نفس الوقت)</div>
                 </div>
                 <span>
                 <button class="btn btn-success btn-sm" data-action="print-compact" data-i18n="btnPrintCompact">🗜️ طباعة مضغوطة للفارغة (أقل أوراق)</button>
@@ -218,10 +218,10 @@
         <div class="sdi-modal-card" style="max-width: 480px;">
             <div class="sdi-modal-header">
                 <div>
-                    <h3 id="slot-modal-title" style="font-size: 16px; font-weight: 800; margin: 0; color: #0f172a;">
+                    <h3 id="slot-modal-title" style="font-size: 16px; font-weight: 800; margin: 0; color:var(--text-main);">
                         ⚙️ تفاصيل الحصة ومكان التدريب (Y / R)
                     </h3>
-                    <p id="slot-modal-subtitle" style="font-size: 12px; color: #64748b; margin: 3px 0 0 0;">
+                    <p id="slot-modal-subtitle" style="font-size: 12px; color:var(--text-muted); margin: 3px 0 0 0;">
                         تحديد مكان التدريب (ساحة أو شارع) ونوع الحصة (عادية أو مزدوجة)
                     </p>
                 </div>
@@ -298,7 +298,7 @@
                     </div>
 
                     <!-- حالة الحصة المثبتة يدوياً (Fixed) -->
-                    <div class="form-group" style="grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; background: #fff7ed; padding: 8px 12px; border-radius: 6px; border: 1px solid #fed7aa; margin-top: 4px;">
+                    <div class="form-group" style="grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; background: var(--bg-muted); padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); margin-top: 4px;">
                         <input type="checkbox" id="slot-modal-fixed" style="width: 18px; height: 18px; cursor: pointer;">
                         <label for="slot-modal-fixed" style="margin: 0; font-weight: 700; color: #9a3412; cursor: pointer;">
                             📌 حصة مثبتة يدوياً (Fixed - مدرجة بالخطة اليومية دون الإتاحة)
@@ -340,10 +340,10 @@
         <div class="sdi-modal-card">
             <div class="sdi-modal-header">
                 <div>
-                    <h3 id="modal-title" style="font-size: 16px; font-weight: 800; margin: 0; color: #0f172a;" data-i18n="modalInstructorTitle">
+                    <h3 id="modal-title" style="font-size: 16px; font-weight: 800; margin: 0; color:var(--text-main);" data-i18n="modalInstructorTitle">
                         📝 نموذج تسجيل وتكويد المدرب - SDI
                     </h3>
-                    <p style="font-size: 12px; color: #64748b; margin: 3px 0 0 0;" data-i18n="modalInstructorSub">
+                    <p style="font-size: 12px; color:var(--text-muted); margin: 3px 0 0 0;" data-i18n="modalInstructorSub">
                         تسجيل وتحديد فئة التدريب وفترة العمل (الصباحية / المسائية) وتوليد كود الوردية تلقائياً
                     </p>
                 </div>
@@ -443,7 +443,7 @@
                     البرنامج يدعم <strong>التزامن اللحظي (Real-Time Sync)</strong> بالكامل! أي تغيير يتم إجراؤه (حجز حصة، تفريغ، تكويد مدرب، أو رفع ملف) سينعكس <strong>تلقائياً وفورياً في أجزاء من الثانية</strong> لدى جميع المستخدمين المتصلين دون الحاجة لتحديث الصفحة.
                 </p>
 
-                <div style="background: #f8fafc; border: 1px solid var(--border-color); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px;">
+                <div style="background: var(--bg-muted); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px;">
                     <label style="font-size: 12px; font-weight: 800; color: #475569; display: block; margin-bottom: 6px;" data-i18n="shareLocalLabel">
                         💻 الرابط على جهازك الحالي:
                     </label>
@@ -491,7 +491,7 @@
                         <div class="reset-choice-icon" style="background: #ecfdf5; color: #059669;">✨</div>
                         <div style="text-align: right; flex: 1;">
                             <strong style="display: block; font-size: 14px; color: #065f46; margin-bottom: 3px;" data-i18n="resetOption1Title">1. تصفير كافة الحصص (تفريغ الجداول 0% إشغال)</strong>
-                            <span style="font-size: 12px; color: #64748b; line-height: 1.4; display: block;" data-i18n="resetOption1Desc">
+                            <span style="font-size: 12px; color:var(--text-muted); line-height: 1.4; display: block;" data-i18n="resetOption1Desc">
                                 تحويل كافة حصص جميع المدربين إلى "خالية" (مشغولة = 0، نسبة الإشغال = 0.0%) مع الاحتفاظ بالمدربين وفترات عملهم لتجهيز توزيع جديد.
                             </span>
                         </div>
@@ -502,7 +502,7 @@
                         <div class="reset-choice-icon" style="background: #fef2f2; color: #dc2626;">🗑️</div>
                         <div style="text-align: right; flex: 1;">
                             <strong style="display: block; font-size: 14px; color: #991b1b; margin-bottom: 3px;" data-i18n="resetOption2Title">2. مسح جميع البيانات وتصفير القاعدة</strong>
-                            <span style="font-size: 12px; color: #64748b; line-height: 1.4; display: block;" data-i18n="resetOption2Desc">
+                            <span style="font-size: 12px; color:var(--text-muted); line-height: 1.4; display: block;" data-i18n="resetOption2Desc">
                                 حذف نهائي لجميع المدربين وتقارير Availability وDay Plan وFree Slots وسجل الحالات وسجلات التقارير من قاعدة البيانات ولدى جميع المستخدمين المتصلين. لا يمكن التراجع عنه.
                             </span>
                         </div>
@@ -513,7 +513,7 @@
                         <div class="reset-choice-icon" style="background: #eff6ff; color: #2563eb;">↩️</div>
                         <div style="text-align: right; flex: 1;">
                             <strong style="display: block; font-size: 14px; color: #1e40af; margin-bottom: 3px;" data-i18n="resetOption3Title">3. استعادة بيانات العيّنة الأولية (9 مدربين — ليست ملفاً رسمياً)</strong>
-                            <span style="font-size: 12px; color: #64748b; line-height: 1.4; display: block;" data-i18n="resetOption3Desc">
+                            <span style="font-size: 12px; color:var(--text-muted); line-height: 1.4; display: block;" data-i18n="resetOption3Desc">
                                 إعادة تحميل بيانات عيّنة للتجربة فقط؛ ليست ملف Availability رسمياً معتمداً ولا تحل محل رفع الملف الفعلي.
                             </span>
                         </div>
