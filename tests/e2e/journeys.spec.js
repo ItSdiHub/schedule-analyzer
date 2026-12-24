@@ -29,7 +29,14 @@ function buildAvailabilityPdf() {
     const escapeText = s => s.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
     const pages = [];
     for (let i = 1; i <= 11; i++) {
-        const lines = [
+        // Instructor 1 is dual-category heavy (HTFM + HBFM) so the HBFM
+        // KPI card must show a non-zero occupied count after upload.
+        const lines = i === 1 ? [
+            `Instructor ${900000 + i} ALL - E2E Instructor ${i}`,
+            `1 [06:20-06:50] ${26100000 + i} E2E Student HTFM20R SAT-MON-WED 19-12-2026`,
+            `2 [06:50-07:20] ${26200000 + i} E2E Student HBFM20R SUN-TUE-THU 19-12-2026`,
+            `3 [07:20-07:50] ${26300000 + i} E2E Student HBFM20R SUN-TUE-THU 19-12-2026`
+        ] : [
             `Instructor ${900000 + i} ALL - E2E Instructor ${i}`,
             `1 [06:20-07:00] ${26100000 + i} E2E Student LMFM30R SAT-MON-WED 19-12-2026`,
             `2 [07:00-07:40] ${26200000 + i} E2E Student LMFM30R SUN-TUE-THU 19-12-2026`
@@ -180,6 +187,21 @@ test('modals share one design system: sizes, centering, Esc close', async ({ pag
     }
 });
 
+test('HBFM: heavy-bus KPI card shows non-zero occupied after Availability upload', async ({ page }) => {
+    page.on('dialog', d => d.accept());
+    await page.goto('/');
+    await expect(page.locator('#tab-btn-comparison')).toBeVisible();
+    await page.setInputFiles('#universal-file-input', {
+        name: 'AV.pdf', mimeType: 'application/pdf', buffer: buildAvailabilityPdf()
+    });
+    await expect(page.locator('#active-file-name')).toContainText('AV.pdf', { timeout: 20000 });
+    const hbCard = page.locator('.cat-kpi-card', { hasText: 'HBFM' }).first();
+    await expect(hbCard).toBeVisible();
+    await expect(hbCard.locator('.cat-kpi-val').first()).toHaveText('2');
+    const hbOcc = await page.evaluate(() => window.app.computeStats().categories.HB.occ);
+    expect(hbOcc).toBe(2);
+});
+
 test('users: admin creates a viewer, viewer is view-only, password change and logout work', async ({ page }) => {
     // Admin creates a viewer from the management modal
     await page.locator('#manage-users-btn').click();
@@ -212,3 +234,4 @@ test('users: admin creates a viewer, viewer is view-only, password change and lo
     await page.locator('#logout-btn').click();
     await expect(page.locator('#login-form')).toBeVisible();
 });
+

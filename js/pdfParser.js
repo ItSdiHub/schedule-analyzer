@@ -101,7 +101,7 @@ const SDIPdfParser = {
                     const daysDefaulted = !daysMatch;
 
                     // نوع الدورة — عند غيابها تُستخدم دورة افتراضية مع تحذير
-                    const courseMatch = line.match(/\b(LM[FA]M?\d*\w*|MC[FA]?M?\d*\w*|HT[FA]?M?\d*\w*)\b/i);
+                    const courseMatch = line.match(/\b(LM[FA]M?\d*\w*|MC[FA]?M?\d*\w*|HT[FA]?M?\d*\w*|HB[FA]?M?\d*\w*|LB[FA]?M?\d*\w*)\b/i);
                     const course = courseMatch ? courseMatch[1].toUpperCase() : 'LMFM30R';
                     const courseDefaulted = !courseMatch;
 
