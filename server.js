@@ -60,9 +60,14 @@ if (!process.env.APP_PASSWORD) {
     });
 }
 
-// التأكد من وجود مجلد البيانات
-if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+// التأكد من وجود مجلد البيانات. فشل إنشائه (صلاحيات حاوية مثلًا) لا يجب
+// أن يُسقط الخادم: Neon مصدر الحقيقة عند تهيئته، والملف المحلي احتياطي.
+try {
+    if (!fs.existsSync(DATA_DIR)) {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+} catch (e) {
+    logEvent('data_dir_unavailable', { message: e.message });
 }
 
 // تحميل البيانات الافتراضية الأولية من sampleData.js و sampleDayPlan.js
@@ -471,6 +476,15 @@ function resolvePublicFile(pathname) {
     return filePath;
 }
 
+// أصول واجهة ثابتة (css/js/vendor/assets) تُقدَّم دون مصادقة: بعض
+// المتصفحات لا تعيد إرسال Basic Auth للموارد الفرعية فتظهر الصفحة
+// نصًا عاريًا بلا تنسيق. هي كود واجهة فقط بلا بيانات، والمستودع عام.
+// index.html والبيانات وAPI وWebSocket تبقى محمية.
+function isPublicAsset(pathname) {
+    if (pathname === '/' || pathname === '/index.html') return false;
+    return resolvePublicFile(pathname) !== null;
+}
+
 function serveStatic(req, res, pathname) {
     const filePath = resolvePublicFile(pathname);
     if (!filePath) {
@@ -490,7 +504,7 @@ function serveStatic(req, res, pathname) {
         // (لا بصمات في أسماء الملفات، فلا كاش طويل خطير).
         const cacheControl = isHtml
             ? 'no-cache, must-revalidate'
-            : 'private, max-age=3600, must-revalidate';
+            : 'public, max-age=3600, must-revalidate';
 
         if (req.headers['if-none-match'] === etag) {
             res.writeHead(304, { 'ETag': etag, 'Cache-Control': cacheControl });
@@ -579,6 +593,12 @@ const server = http.createServer((req, res) => {
     if ((req.method === 'POST' || req.method === 'OPTIONS') && !originAllowed(req)) {
         logEvent('origin_rejected', { ip: clientIp(req), method: req.method, path: pathname, origin: req.headers.origin || null });
         sendProblem(req, res, 403, 'origin-rejected', 'Forbidden', 'Cross-origin requests are not allowed.');
+        return;
+    }
+
+    // أصول الواجهة الثابتة دون مصادقة (انظر isPublicAsset)
+    if ((req.method === 'GET' || req.method === 'HEAD') && isPublicAsset(pathname)) {
+        serveStatic(req, res, pathname);
         return;
     }
 
