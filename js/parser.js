@@ -91,6 +91,7 @@ const SDIParser = {
             if (/عادي|manual/i.test(cat)) cat = 'LMFM';
             else if (/أوتو|اوتو|auto/i.test(cat)) cat = 'LMFA';
             else if (/دراج|bike|motorcycle|mc/i.test(cat)) cat = 'MCFM';
+            else if (/باص|bus|hb|lb/i.test(cat)) cat = 'HBFM';
             else if (/شاحن|truck|ht/i.test(cat)) cat = 'HTFM';
 
             const slotNum = parseInt(row[slotIdx], 10) || (i % 20 || 20);

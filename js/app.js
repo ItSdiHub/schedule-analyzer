@@ -917,26 +917,53 @@ class SDIReportApp {
             totalOcc += occ;
             totalEmp += emp;
 
+            // توزيع الحصص المشغولة على فئة كل حصة من كود دورتها، حتى
+            // تظهر حصص مدرب مزدوج الفئة (HTFM + HBFM مثلاً) في تحليل
+            // كل فئة. السعة والفارغة مشتركة لوردية واحدة فتُحسب مرة
+            // واحدة تحت الفئة الأساسية دون مضاعفة.
+            const courseCat = (course) => {
+                const c = String(course || '').trim().toUpperCase();
+                if (/^(HB|LB)/.test(c)) return 'HB';
+                if (/^HT/.test(c)) return 'HT';
+                if (/^MC/.test(c)) return 'MC';
+                if (/^LMFA/.test(c)) return 'LMFA';
+                if (/^LMFM/.test(c)) return 'LMFM';
+                return null;
+            };
+            const occByCat = {};
+            let occAttributed = 0;
+            const scanSlots = isFlex ? (inst.fullSchedule || []) : this.getInstructorShiftSlots(inst);
+            scanSlots.forEach(s => {
+                [['sat', 'satDetails'], ['sun', 'sunDetails']].forEach(([day, det]) => {
+                    if (s[day] === 'occupied') {
+                        const cc = courseCat(s[det] && s[det].course);
+                        if (cc && categories[cc]) { occByCat[cc] = (occByCat[cc] || 0) + 1; occAttributed++; }
+                    }
+                });
+            });
             const catKey = (inst.category === 'LB') ? 'HB' : inst.category;
             if (categories[catKey]) {
                 categories[catKey].cap += cap;
-                categories[catKey].occ += occ;
                 categories[catKey].emp += emp;
+                // ما لم يُنسب لفئة من كود دورة يبقى تحت الفئة الأساسية
+                categories[catKey].occ += Math.max(0, occ - occAttributed);
             }
-            if (inst.category === 'LB' && categories.LB) {
-                categories.LB.cap += cap;
-                categories.LB.occ += occ;
-                categories.LB.emp += emp;
-            }
+            Object.entries(occByCat).forEach(([cc, n]) => { categories[cc].occ += n; });
+            inst.categoryBreakdown = occByCat;
+            const instCategories = [...new Set([...(Array.isArray(inst.categories) ? inst.categories : []), ...Object.keys(occByCat), catKey].filter(Boolean))];
+            inst.categories = instCategories;
 
             return {
                 id: inst.id,
                 name: inst.shortName || inst.name,
                 category: inst.category,
-                categoryAr: (inst.category === 'LMFM') ? 'عادي (LMFM)' :
-                            ((inst.category === 'LMFA') ? 'أوتوماتيك (LMFA)' :
-                            (inst.category === 'MC' ? 'دراجة (MC)' :
-                            ((inst.category === 'HB' || inst.category === 'LB') ? 'باص ثقيل (HBFM)' : 'شاحنة (HTFM)'))),
+                categories: inst.categories,
+                categoryBreakdown: inst.categoryBreakdown,
+                categoryAr: (inst.categories || [inst.category]).map(c =>
+                            c === 'LMFM' ? 'عادي (LMFM)' :
+                            c === 'LMFA' ? 'أوتوماتيك (LMFA)' :
+                            c === 'MC' ? 'دراجة (MC)' :
+                            (c === 'HB' || c === 'LB') ? 'باص ثقيل (HBFM)' : 'شاحنة (HTFM)').join(' + '),
                 shiftCode: inst.shiftCode,
                 shiftName: inst.shiftName,
                 isSupervisor: isSup,
@@ -953,7 +980,10 @@ class SDIReportApp {
 
         Object.keys(categories).forEach(k => {
             const c = categories[k];
-            c.rate = c.cap > 0 ? ((c.occ / c.cap) * 100).toFixed(1) : "0.0";
+            // فئة حصصها من مدرب مزدوج: سعتها المشتركة تحت فئته الأساسية،
+            // فنسبتها على حصصها المشغولة نفسها لا صفراً مضللاً
+            const effCap = Math.max(c.cap, c.occ);
+            c.rate = effCap > 0 ? ((c.occ / effCap) * 100).toFixed(1) : "0.0";
         });
 
         const supervisorCount = this.instructors.filter(i => this.isSupervisor(i)).length;
@@ -2347,7 +2377,7 @@ class SDIReportApp {
             this.selectedInstId = id;
             this.showToast(`✅ تم تحديث وتكويد المدرب (${shortName}) وإزالة الحصص خارج ${shiftName}.`);
         } else {
-            const maxSlotsCount = (category === 'HT' || category === 'LB') ? 24 : 20;
+            const maxSlotsCount = (category === 'HT' || category === 'HB' || category === 'LB') ? 24 : 20;
             const fullSchedule = [];
             for (let s = 1; s <= maxSlotsCount; s++) {
                 fullSchedule.push({ slot: s, sat: 'empty', sun: 'empty' });
@@ -2769,7 +2799,7 @@ class SDIReportApp {
                 }
             } else {
                 inst.capacity = capacity;
-                const maxNeededSlot = (category === 'HT' || category === 'LB') ? 24 : 20;
+                const maxNeededSlot = (category === 'HT' || category === 'HB' || category === 'LB') ? 24 : 20;
                 if (!inst.fullSchedule || inst.fullSchedule.length < maxNeededSlot) {
                     inst.fullSchedule = [];
                     for (let s = 1; s <= maxNeededSlot; s++) {
@@ -2791,7 +2821,7 @@ class SDIReportApp {
                 return;
             }
 
-            const maxSlotsCount = (category === 'HT' || category === 'LB') ? 24 : 20;
+            const maxSlotsCount = (category === 'HT' || category === 'HB' || category === 'LB') ? 24 : 20;
             const fullSchedule = [];
             if (!isFlexible) {
                 for (let s = 1; s <= maxSlotsCount; s++) {
@@ -6437,9 +6467,9 @@ class SDIReportApp {
     /* ================= تحميل كسول لمكتبات vendor عند أول استخدام فعلي ================= */
     ensureVendor(kind) {
         const libs = {
-            pdf: { src: 'vendor/pdf-shim.mjs?v=20261224d', type: 'module', ready: () => typeof window !== 'undefined' && !!window.pdfjsLib },
-            xlsx: { src: 'vendor/xlsx.full.min.js?v=20261224d', ready: () => typeof XLSX !== 'undefined' },
-            chart: { src: 'vendor/chart.umd.js?v=20261224d', ready: () => typeof Chart !== 'undefined' }
+            pdf: { src: 'vendor/pdf-shim.mjs?v=20261224e', type: 'module', ready: () => typeof window !== 'undefined' && !!window.pdfjsLib },
+            xlsx: { src: 'vendor/xlsx.full.min.js?v=20261224e', ready: () => typeof XLSX !== 'undefined' },
+            chart: { src: 'vendor/chart.umd.js?v=20261224e', ready: () => typeof Chart !== 'undefined' }
         };
         const lib = libs[kind];
         if (!lib) return Promise.reject(new Error(`Unknown vendor library: ${kind}`));
