@@ -61,9 +61,10 @@ assert.ok(!css.includes('#f37421') && !css.includes('#16a34a'), 'low-contrast co
 assert.ok(!indexHtml.includes('<script src="vendor/pdf.min.js'), 'PDF.js not loaded initially');
 assert.ok(!indexHtml.includes('<script src="vendor/xlsx.full.min.js'), 'XLSX not loaded initially');
 assert.ok(!indexHtml.includes('<script src="vendor/chart.umd.js'), 'Chart not loaded initially');
-assert.ok(appJs.includes("src: 'vendor/pdf-shim.mjs'"), 'PDF.js lazy module shim path');
-assert.ok(appJs.includes("src: 'vendor/xlsx.full.min.js?v=3.0'"), 'XLSX lazy path');
-assert.ok(appJs.includes("src: 'vendor/chart.umd.js'"), 'Chart lazy path present');
+// Version query on lazy vendor paths busts stale browser caches after deploys.
+assert.ok(/src: 'vendor\/pdf-shim\.mjs\?v=[\w.]+'/.test(appJs), 'PDF.js lazy module shim path');
+assert.ok(/src: 'vendor\/xlsx\.full\.min\.js\?v=[\w.]+'/.test(appJs), 'XLSX lazy path');
+assert.ok(/src: 'vendor\/chart\.umd\.js\?v=[\w.]+'/.test(appJs), 'Chart lazy path present');
 assert.ok(!css.includes('@import'), 'duplicate font @import removed');
 assert.ok(indexHtml.includes('width="144" height="48"'), 'logo has explicit dimensions');
 
