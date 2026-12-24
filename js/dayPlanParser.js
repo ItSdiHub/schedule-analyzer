@@ -514,13 +514,24 @@ const SDIDayPlanParser = {
                     plan.role = isAst ? 'assistant' : 'supervisor';
                     plan.shift = isAst ? 'AST' : 'SUP';
                     const firstCourse = plan.sessions[0]?.course || '';
-                    const cat = firstCourse.startsWith('LMFA') ? 'LMFA' : (firstCourse.startsWith('MC') ? 'MC' : (firstCourse.startsWith('HT') ? 'HT' : (firstCourse.startsWith('LB') ? 'LB' : 'LMFM')));
+                    const cat = firstCourse.startsWith('LMFA') ? 'LMFA' : (firstCourse.startsWith('MC') ? 'MC' : (firstCourse.startsWith('HT') ? 'HT' : ((firstCourse.startsWith('HB') || firstCourse.startsWith('LB')) ? 'HB' : 'LMFM')));
                     plan.shiftCode = `${plan.shift}-${cat}`;
                 }
             }
 
             // ترتيب الحصص
             plan.sessions.sort((a, b) => a.slot - b.slot);
+
+            // فئات المدرب من أكواد دورات حصصه كلها (قد يدرب HTFM وHBFM معاً)
+            plan.categories = [...new Set(plan.sessions.map(s => {
+                const c = String(s.course || '').trim().toUpperCase();
+                if (/^(HB|LB)/.test(c)) return 'HB';
+                if (/^HT/.test(c)) return 'HT';
+                if (/^MC/.test(c)) return 'MC';
+                if (/^LMFA/.test(c)) return 'LMFA';
+                if (/^LMFM/.test(c)) return 'LMFM';
+                return null;
+            }).filter(Boolean))];
 
             // إحصائيات المدرب
             plan.yardCount = plan.sessions.filter(s => s.location === 'Y').length;

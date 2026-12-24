@@ -73,7 +73,7 @@ const SDIComparisonEngine = {
             const isSupervisor = !!(availInst.isSupervisor || availInst.role === 'supervisor' || availInst.shift === 'SUP' || planInst.isSupervisor);
             const isAssistant = !!(availInst.isAssistant || availInst.role === 'assistant' || availInst.shift === 'AST' || planInst.isAssistant);
             const isFlexible = isSupervisor || isAssistant;
-            const category = availInst.category || (planInst.sessions[0]?.course?.startsWith('LMFA') ? 'LMFA' : (planInst.sessions[0]?.course?.startsWith('HT') ? 'HT' : (planInst.sessions[0]?.course?.startsWith('LB') ? 'LB' : (planInst.sessions[0]?.course?.startsWith('MC') ? 'MC' : 'LMFM'))));
+            const category = availInst.category || (planInst.sessions[0]?.course?.startsWith('LMFA') ? 'LMFA' : (planInst.sessions[0]?.course?.startsWith('HT') ? 'HT' : ((planInst.sessions[0]?.course?.startsWith('HB') || planInst.sessions[0]?.course?.startsWith('LB')) ? 'HB' : (planInst.sessions[0]?.course?.startsWith('MC') ? 'MC' : 'LMFM'))));
             const shift = isFlexible ? (isAssistant ? 'AST' : 'SUP') : (availInst.shift || (planInst.sessions.some(s => s.slot >= 11) ? 'S2' : 'S1'));
             
             const isFem = (availInst.gender === 'female');

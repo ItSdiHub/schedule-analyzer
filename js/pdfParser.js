@@ -194,26 +194,36 @@ const SDIPdfParser = {
             const isSup = rosterEntry ? (rosterEntry.role === 'supervisor' || rosterEntry.shift === 'SUP' || (typeof SDIMasterRoster !== 'undefined' && SDIMasterRoster.isSupervisor && SDIMasterRoster.isSupervisor(rosterEntry))) : false;
             const isFlex = isAst || isSup;
 
+            // فئة كل حصة من كود دورتها: مدرب قد يدرب أكثر من نوع في نفس
+            // الوقت (مثلاً شاحنة ثقيلة HTFM وباص ثقيل HBFM)، فلا تُحسم
+            // الفئة من أول حصة وحدها حتى لا تختفي حصص النوع الثاني.
+            const courseCategoryOf = (course) => {
+                const c = String(course || '').trim().toUpperCase();
+                if (/^(HB|LB)/.test(c) || /BUS/.test(c)) return 'HB';
+                if (/^HT/.test(c)) return 'HT';
+                if (/^MC/.test(c)) return 'MC';
+                if (/^LMFA/.test(c)) return 'LMFA';
+                if (/^LMFM/.test(c)) return 'LMFM';
+                return null;
+            };
+            const categoryCounts = {};
+            studentsList.forEach(st => {
+                const cc = courseCategoryOf(st.course);
+                if (cc) categoryCounts[cc] = (categoryCounts[cc] || 0) + 1;
+            });
+            const categories = Object.keys(categoryCounts)
+                .sort((a, b) => categoryCounts[b] - categoryCounts[a]);
             const firstCourse = studentsList[0]?.course || p.courses?.[0] || p.course || "";
-            if (/^LMFA/i.test(firstCourse)) {
-                category = "LMFA";
-                vehicleType = "خفيفة أوتوماتيك (LMFA)";
-            } else if (/^MC/i.test(firstCourse)) {
-                category = "MC";
-                vehicleType = "دراجة نارية (MC)";
-                minSlot = 6;
-                maxSlot = 17;
-            } else if (/^(HB|HBFM|HBFA|LB|LBFM|LBFA)/i.test(firstCourse) || /bus/i.test(firstCourse)) {
-                category = "HB";
-                vehicleType = "باص ثقيل (HBFM)";
-                minSlot = 1;
-                maxSlot = 12;
-            } else if (/^HT/i.test(firstCourse)) {
-                category = "HT";
-                vehicleType = "شاحنة ثقيلة (HT)";
-                minSlot = 1;
-                maxSlot = 12;
-            }
+            if (categories.length) category = categories[0];
+            else if (/^LMFA/i.test(firstCourse)) category = "LMFA";
+            else if (/^MC/i.test(firstCourse)) category = "MC";
+            else if (/^(HB|LB)/i.test(firstCourse) || /bus/i.test(firstCourse)) category = "HB";
+            else if (/^HT/i.test(firstCourse)) category = "HT";
+            const categoryNamesAr = { LMFM: 'خفيفة عادي (LMFM)', LMFA: 'خفيفة أوتوماتيك (LMFA)', MC: 'دراجة نارية (MC)', HT: 'شاحنة ثقيلة (HTFM)', HB: 'باص ثقيل (HBFM)' };
+            vehicleType = (categories.length ? categories : [category])
+                .map(c => categoryNamesAr[c] || c).join(' + ');
+            if (category === "MC") { minSlot = 6; maxSlot = 17; }
+            else if (category === "HT" || category === "HB") { minSlot = 1; maxSlot = 12; }
 
             // 2. تحديد الفترة (الوردية) والتكويد الذكي
             let shift = "S1"; // الفترة الأولى
@@ -268,8 +278,9 @@ const SDIPdfParser = {
             } else if (category === "HT" || category === "HB" || category === "LB") {
                 const maxSlotEncountered = studentsList.length > 0 ? Math.max(...studentsList.map(s => s.slot)) : 1;
                 const isHB = (category === "HB" || category === "LB");
-                const codePrefix = isHB ? "HBFM" : "HTFM";
-                const nameAr = isHB ? "باص ثقيل (HBFM)" : "شاحنة ثقيلة (HTFM)";
+                const isDualHeavy = categories.includes('HT') && categories.includes('HB');
+                const codePrefix = isDualHeavy ? "HTFM+HBFM" : (isHB ? "HBFM" : "HTFM");
+                const nameAr = isDualHeavy ? "شاحنة ثقيلة (HTFM) + باص ثقيل (HBFM)" : (isHB ? "باص ثقيل (HBFM)" : "شاحنة ثقيلة (HTFM)");
                 if (maxSlotEncountered > 12) {
                     shift = "S2";
                     shiftName = `الفترة الثانية (13 - 24) [12 حصة]`;
@@ -476,6 +487,8 @@ const SDIPdfParser = {
                 isAssistant: isAst,
                 isFlexible: isFlex,
                 category: category,
+                categories: categories.length ? categories : [category],
+                categoryCounts: categoryCounts,
                 vehicleType: vehicleType,
                 shift: shift,
                 shiftName: shiftName,
