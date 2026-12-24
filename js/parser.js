@@ -162,7 +162,7 @@ const SDIParser = {
             ["إجمالي السعة المتاحة (حصة)", stats.totalCap],
             ["إجمالي الحصص المشغولة (حصة)", stats.totalOcc],
             ["إجمالي الحصص الشاغرة (حصة)", stats.totalEmp],
-            ["نسبة الإشغال الكلية", stats.occupancyRate + "%"],
+            ["نسبة الإشغال الكلية", Number(stats.occupancyRate) / 100],
             [],
             ["التحليل حسب فئة التدريب:"],
             ["الفئة", "السعة", "المشغول", "الشاغر", "نسبة الإشغال"]
@@ -175,11 +175,14 @@ const SDIParser = {
                 catStat.cap,
                 catStat.occ,
                 catStat.emp,
-                catStat.rate + "%"
+                Number(catStat.rate) / 100
             ]);
         });
 
         const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
+        // النسب أرقام عشرية بتنسيق نسبة حتى تُفرز وتُحسب في Excel
+        if (wsSummary['B10']) wsSummary['B10'].z = '0.0%';
+        for (let r = 14; wsSummary['E' + r]; r++) wsSummary['E' + r].z = '0.0%';
         XLSX.utils.book_append_sheet(wb, wsSummary, "المؤشرات العامة");
 
         // 2. ورقة تفاصيل الحصص الشاغرة والمشغولة لكل مدرب

@@ -379,15 +379,17 @@ const SDIComparisonEngine = {
             ["يوم المقارنة:", comparisonResult.dayNameAr],
             [],
             ["المؤشر", "العدد", "النسبة"],
-            ["إجمالي حصص خطة اليوم", comparisonResult.stats.totalPlanSessions, "100%"],
-            ["حصص متطابقة مع الإتاحة", comparisonResult.stats.matchedSessions, `${((comparisonResult.stats.matchedSessions / comparisonResult.stats.totalPlanSessions) * 100 || 0).toFixed(1)}%`],
-            ["حصص مضافة يدوياً بالخطة (خارج الإتاحة)", comparisonResult.stats.manualExtraSessions, `${comparisonResult.stats.conflictRiskRate}%`],
+            ["إجمالي حصص خطة اليوم", comparisonResult.stats.totalPlanSessions, 1],
+            ["حصص متطابقة مع الإتاحة", comparisonResult.stats.matchedSessions, (comparisonResult.stats.totalPlanSessions ? comparisonResult.stats.matchedSessions / comparisonResult.stats.totalPlanSessions : 0)],
+            ["حصص مضافة يدوياً بالخطة (خارج الإتاحة)", comparisonResult.stats.manualExtraSessions, Number(comparisonResult.stats.conflictRiskRate) / 100],
             ["حصص مسجلة بالإتاحة غير مدرجة بالخطة", comparisonResult.stats.notInPlanSessions, "-"],
-            ["حصص الساحة (Yard - Y)", comparisonResult.stats.yardSessions, `${comparisonResult.stats.yardRate}%`],
-            ["حصص الشارع (Road - R)", comparisonResult.stats.roadSessions, `${comparisonResult.stats.roadRate}%`],
+            ["حصص الساحة (Yard - Y)", comparisonResult.stats.yardSessions, Number(comparisonResult.stats.yardRate) / 100],
+            ["حصص الشارع (Road - R)", comparisonResult.stats.roadSessions, Number(comparisonResult.stats.roadRate) / 100],
             ["حصص مزدوجة (Double - D)", comparisonResult.stats.doubleSessions, "-"]
         ];
         const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
+        // النسب أرقام عشرية بتنسيق نسبة حتى تُفرز وتُحسب في Excel
+        ['C7', 'C8', 'C9', 'C11', 'C12'].forEach(addr => { if (wsSummary[addr]) wsSummary[addr].z = '0.0%'; });
         XLSX.utils.book_append_sheet(wb, wsSummary, "ملخص المقارنة");
 
         // 2. ورقة التفاصيل الكاملة للحصص

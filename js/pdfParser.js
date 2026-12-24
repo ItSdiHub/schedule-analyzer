@@ -13,13 +13,13 @@ const SDIPdfParser = {
     async parsePdfFile(file) {
         const lib = (typeof window !== 'undefined' && window.pdfjsLib) ? window.pdfjsLib : (typeof pdfjsLib !== 'undefined' ? pdfjsLib : null);
         if (!lib) {
-            throw new Error("مكتبة قراءة الـ PDF (pdf.min.js) غير متوفرة.");
+            throw new Error("مكتبة قراءة الـ PDF (pdf.min.mjs) غير متوفرة.");
         }
 
         // ضبط مسار الـ worker للمتصفح
         try {
             if (typeof window !== 'undefined' && lib.GlobalWorkerOptions) {
-                lib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+                lib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.mjs';
             }
         } catch (e) {
             console.warn("PDF worker configuration note:", e);

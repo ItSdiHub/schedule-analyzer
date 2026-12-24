@@ -7,4 +7,19 @@ verify_*
 scratch/
 *.code-workspace
 
+# Secrets — never commit; .env.example holds placeholders only
 .env
+.env.*
+!.env.example
+
+# Runtime state and backups contain real student/instructor data.
+# data/app-state.json was tracked historically; see README
+# ("Removing data/app-state.json from Git history") for the pending,
+# destructive history-cleanup decision.
+data/
+backups/
+
+# Test artifacts
+test-results/
+playwright-report/
+playwright/.auth/
