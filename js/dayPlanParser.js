@@ -31,7 +31,7 @@ const SDIDayPlanParser = {
 
         try {
             if (typeof window !== 'undefined' && lib.GlobalWorkerOptions) {
-                lib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+                lib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.mjs';
             }
         } catch (e) {
             console.warn("PDF worker note:", e);

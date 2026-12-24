@@ -1,22 +1,32 @@
 {
-  "name": "sdi-schedule-analyzer",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "start": "node server.js",
-    "dev": "node server.js",
-    "test": "node tests/three-way.test.js && node tests/merge-uploads.test.js && node tests/wipe.test.js && node tests/audit-client.test.js && node tests/audit-server.test.js && node tests/compact-empty.test.js"
+  "dependencies": {
+    "pg": "^8.23.1",
+    "ws": "^8.22.0"
+  },
+  "description": "Arabic/English SDI training schedule analyzer (Availability / Day Plan / Free Slots)",
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "eslint": "10.17.0"
+  },
+  "engines": {
+    "node": ">=22"
   },
   "keywords": [],
+  "main": "server.js",
+  "name": "sdi-schedule-analyzer",
+  "optionalDependencies": {
+    "node-windows": "^1.0.0-beta.8"
+  },
+  "private": true,
+  "scripts": {
+    "backup": "node scripts/backup-state.js",
+    "dev": "node server.js",
+    "lint": "eslint .",
+    "restore": "node scripts/restore-state.js",
+    "start": "node server.js",
+    "test": "node tests/three-way.test.js && node tests/merge-uploads.test.js && node tests/wipe.test.js && node tests/audit-client.test.js && node tests/audit-server.test.js && node tests/compact-empty.test.js && node tests/security-server.test.js && node tests/client-hardening.test.js && node tests/backup.test.js",
+    "test:e2e": "playwright test"
+  },
   "type": "commonjs",
-  "dependencies": {
-    "chart.js": "^4.5.1",
-    "node-windows": "^1.0.0-beta.8",
-    "pdfjs-dist": "^6.4.299",
-    "pg": "^8.23.1",
-    "serve": "^14.2.6",
-    "ws": "^8.22.0",
-    "xlsx": "^0.18.5"
-  }
+  "version": "1.0.0"
 }
