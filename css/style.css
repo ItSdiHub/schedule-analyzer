@@ -2913,6 +2913,10 @@ body.dark-theme .page .text-navy { color: #93c5fd; }
 body.dark-theme .section-title,
 body.dark-theme .inst-card-title { color: var(--text-main); }
 body.dark-theme .comparison-table td { color: var(--text-main); }
+body.dark-theme .slots-table tr:nth-child(even) { background: var(--bg-muted); }
+body.dark-theme .slots-table td { border-color: var(--border-color); color: var(--text-main); }
+.empty-state-card { background: #f0fdfa; color: var(--text-main); }
+body.dark-theme .empty-state-card { background: #042f2e; }
 body.dark-theme .comparison-table tr:hover { background: rgba(147, 197, 253, 0.08); }
 body.dark-theme .comparison-table tr.row-extra-manual { background: rgba(251, 191, 36, 0.14); }
 body.dark-theme .comparison-kpi-label { color: #cbd5e1; }

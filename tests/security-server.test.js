@@ -250,7 +250,12 @@ async function testMainServer() {
         assert.strictEqual(raw.headers['content-encoding'], 'gzip', 'static JS must be gzipped');
         assert.strictEqual(raw.body[0], 0x1f, 'gzip magic byte');
         assert.ok(zlib.gunzipSync(raw.body).length > raw.body.length, 'gzip actually compresses');
-        assert.ok((raw.headers['cache-control'] || '').includes('max-age='), 'static max-age');
+        // CSS/JS must revalidate every load: a cached pre-fix stylesheet
+        // once hid the header buttons in light mode (2026-12-24).
+        assert.ok((raw.headers['cache-control'] || '').includes('no-cache'), 'JS no-cache revalidate');
+        const cssRes = await fetch(`http://127.0.0.1:${port}/css/style.css`);
+        assert.ok((cssRes.headers.get('cache-control') || '').includes('no-cache'), 'CSS no-cache revalidate');
+        await cssRes.text();
         assert.ok(raw.headers.etag, 'ETag present');
         raw = await rawReq(port, 'GET', '/js/app.js',
             { Cookie: AUTH_COOKIE, 'If-None-Match': raw.headers.etag });

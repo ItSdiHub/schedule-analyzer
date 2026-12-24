@@ -5372,7 +5372,7 @@ class SDIReportApp {
         const isAr = this.lang === 'ar';
         if (!this.freeSlotsData || typeof SDIThreeWayComparison === 'undefined') {
             return `
-                <div style="background:#f0fdfa;border:2px dashed #0f766e;border-radius:12px;padding:22px;text-align:center;margin-bottom:20px;">
+                <div class="empty-state-card" style="border:2px dashed #0f766e;border-radius:12px;padding:22px;text-align:center;margin-bottom:20px;">
                     <div style="font-size:34px;">🧩</div>
                     <h3 style="margin:6px 0;">${this.escapeHtml(isAr ? 'المقارنة الثلاثية بانتظار تقرير Free Slots' : 'Three-way comparison awaits Free Slots')}</h3>
                     <p style="color:var(--text-secondary);">${this.escapeHtml(isAr ? 'ارفع تقرير Instructor availability - Free Slots لمقارنة رقم الطالب بنفس المدرب والتاريخ والحصة مع Availability وDay Plan.' : 'Upload the Free Slots report to compare student IDs by instructor, exact date and slot.')}</p>
@@ -6424,9 +6424,9 @@ class SDIReportApp {
     /* ================= تحميل كسول لمكتبات vendor عند أول استخدام فعلي ================= */
     ensureVendor(kind) {
         const libs = {
-            pdf: { src: 'vendor/pdf-shim.mjs', type: 'module', ready: () => typeof window !== 'undefined' && !!window.pdfjsLib },
-            xlsx: { src: 'vendor/xlsx.full.min.js?v=3.0', ready: () => typeof XLSX !== 'undefined' },
-            chart: { src: 'vendor/chart.umd.js', ready: () => typeof Chart !== 'undefined' }
+            pdf: { src: 'vendor/pdf-shim.mjs?v=20261224b', type: 'module', ready: () => typeof window !== 'undefined' && !!window.pdfjsLib },
+            xlsx: { src: 'vendor/xlsx.full.min.js?v=20261224b', ready: () => typeof XLSX !== 'undefined' },
+            chart: { src: 'vendor/chart.umd.js?v=20261224b', ready: () => typeof Chart !== 'undefined' }
         };
         const lib = libs[kind];
         if (!lib) return Promise.reject(new Error(`Unknown vendor library: ${kind}`));

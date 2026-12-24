@@ -499,9 +499,12 @@ function serveStatic(req, res, pathname) {
         const contentType = MIME_TYPES[ext] || 'application/octet-stream';
         const isHtml = ext === '.html';
         const etag = `"${stats.size.toString(16)}-${Math.floor(stats.mtimeMs).toString(16)}"`;
-        // HTML: إعادة تحقق دائمًا. أصول ثابتة: max-age قصير مع إعادة تحقق
-        // (لا بصمات في أسماء الملفات، فلا كاش طويل خطير).
-        const cacheControl = isHtml
+        // HTML وCSS وJS: إعادة تحقق دائمًا عبر ETag (304 رخيص)، حتى لا
+        // يبقى متصفح على نسخة قديمة بعد نشر إصلاح (حدث فعليًا 2026-12-24:
+        // أزرار الترويسة بدت مختفية في الفاتح بسبب CSS مخزّن قبل إصلاح
+        // التباين). بقية الأصول (صور/vendor) كاش قصير.
+        const revalidate = isHtml || ext === '.css' || ext === '.js' || ext === '.mjs';
+        const cacheControl = revalidate
             ? 'no-cache, must-revalidate'
             : 'public, max-age=3600, must-revalidate';
 
