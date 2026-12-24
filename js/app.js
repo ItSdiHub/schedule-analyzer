@@ -50,6 +50,41 @@ function allocateHeavyCapacity(cap, emp, occHT, occHB) {
     };
 }
 
+// سطر يوضح سعة بطاقة ثقيلة وكيف حُسبت بعد خصم الباص المشترك، حتى يرى
+// المستخدم الخصم نفسه لا النسبة فقط. cat: 'HT' أو 'HB'، وstats تحمل
+// cap النهائية وgrossCap قبل الخصم وdeducted/sharedBus/fullCap.
+function heavyCapacityNote(cat, stats, isAr) {
+    const s = stats || {};
+    const cap = s.cap || 0;
+    const fullNote = (s.grossCap > 0 && s.grossCap % 24 === 0)
+        ? (isAr ? 'كاملة، 24 لكل مدرب' : 'full, 24 per trainer') : '';
+    if (cat === 'HT') {
+        if (s.deducted > 0) {
+            return isAr
+                ? `السعة ${cap} (${s.grossCap} − ${s.deducted} باص مشترك)`
+                : `Capacity ${cap} (${s.grossCap} − ${s.deducted} shared bus)`;
+        }
+        return fullNote
+            ? (isAr ? `السعة ${cap} (${fullNote})` : `Capacity ${cap} (${fullNote})`)
+            : (isAr ? `السعة ${cap}` : `Capacity ${cap}`);
+    }
+    const shared = s.sharedBus || 0;
+    const full = s.fullCap || 0;
+    if (shared > 0 && full > 0) {
+        return isAr
+            ? `السعة ${cap} (${full} كاملة + ${shared} باص مشترك خُصمت من الشاحنة)`
+            : `Capacity ${cap} (${full} full + ${shared} shared bus deducted from truck)`;
+    }
+    if (shared > 0) {
+        return isAr
+            ? `السعة ${cap} (باص مدرب مشترك، خُصمت من سعة الشاحنة)`
+            : `Capacity ${cap} (shared-trainer bus, deducted from truck capacity)`;
+    }
+    return fullNote
+        ? (isAr ? `السعة ${cap} (${fullNote})` : `Capacity ${cap} (${fullNote})`)
+        : (isAr ? `السعة ${cap}` : `Capacity ${cap}`);
+}
+
 const SDI_MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB لكل ملف مرفوع
 
 // فحص حجم وتوقيع ملف مرفوع قبل التحليل. bytes: أول بايتات الملف (Uint8Array/مصفوفة)
@@ -887,8 +922,8 @@ class SDIReportApp {
             LMFM: { cap: 0, occ: 0, emp: 0, rate: 0 },
             LMFA: { cap: 0, occ: 0, emp: 0, rate: 0 },
             MC:   { cap: 0, occ: 0, emp: 0, rate: 0 },
-            HT:   { cap: 0, occ: 0, emp: 0, rate: 0 },
-            HB:   { cap: 0, occ: 0, emp: 0, rate: 0 },
+            HT:   { cap: 0, occ: 0, emp: 0, rate: 0, grossCap: 0, deducted: 0 },
+            HB:   { cap: 0, occ: 0, emp: 0, rate: 0, grossCap: 0, sharedBus: 0, fullCap: 0 },
             LB:   { cap: 0, occ: 0, emp: 0, rate: 0 }
         };
 
@@ -970,6 +1005,16 @@ class SDIReportApp {
                 categories.HT.emp += alloc.HT.emp;
                 categories.HB.cap += alloc.HB.cap;
                 categories.HB.emp += alloc.HB.emp;
+                // تتبع لعرض سطر السعة: الإجمالية قبل الخصم والمخصوم منها
+                const busOcc = Math.min(occByCat.HB || 0, Math.max(0, cap));
+                if (busOcc > 0 && !(occByCat.HT > 0)) {
+                    categories.HB.grossCap += cap;
+                    categories.HB.fullCap += cap;
+                } else {
+                    categories.HT.grossCap += cap;
+                    categories.HT.deducted += busOcc;
+                    categories.HB.sharedBus += alloc.HB.cap;
+                }
                 inst.heavyCapacity = alloc;
                 // ما لم يُنسب لفئة من كود دورة يبقى تحت الفئة الأساسية
                 categories[catKey].occ += Math.max(0, occ - occAttributed);
@@ -1203,6 +1248,7 @@ class SDIReportApp {
                                     <div class="cat-kpi-lbl">${this.escapeHtml(isAr ? 'نسبة الإشغال' : 'Occupancy Rate')}</div>
                                 </div>
                             </div>
+                            <div class="cat-kpi-capacity-note" data-capacity-note="HT">${this.escapeHtml(heavyCapacityNote('HT', stats.categories.HT, isAr))}</div>
                         </div>
 
                         <!-- HB / LB (Heavy Bus) -->
@@ -1222,6 +1268,7 @@ class SDIReportApp {
                                     <div class="cat-kpi-lbl">${this.escapeHtml(isAr ? 'نسبة الإشغال' : 'Occupancy Rate')}</div>
                                 </div>
                             </div>
+                            <div class="cat-kpi-capacity-note" data-capacity-note="HB">${this.escapeHtml(heavyCapacityNote('HB', stats.categories.HB, isAr))}</div>
                         </div>
                     </div>
                 </div>
@@ -6497,9 +6544,9 @@ class SDIReportApp {
     /* ================= تحميل كسول لمكتبات vendor عند أول استخدام فعلي ================= */
     ensureVendor(kind) {
         const libs = {
-            pdf: { src: 'vendor/pdf-shim.mjs?v=20261224g', type: 'module', ready: () => typeof window !== 'undefined' && !!window.pdfjsLib },
-            xlsx: { src: 'vendor/xlsx.full.min.js?v=20261224g', ready: () => typeof XLSX !== 'undefined' },
-            chart: { src: 'vendor/chart.umd.js?v=20261224g', ready: () => typeof Chart !== 'undefined' }
+            pdf: { src: 'vendor/pdf-shim.mjs?v=20261224h', type: 'module', ready: () => typeof window !== 'undefined' && !!window.pdfjsLib },
+            xlsx: { src: 'vendor/xlsx.full.min.js?v=20261224h', ready: () => typeof XLSX !== 'undefined' },
+            chart: { src: 'vendor/chart.umd.js?v=20261224h', ready: () => typeof Chart !== 'undefined' }
         };
         const lib = libs[kind];
         if (!lib) return Promise.reject(new Error(`Unknown vendor library: ${kind}`));
@@ -6890,7 +6937,7 @@ if (typeof document !== 'undefined') {
 
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
-        SDIReportApp, escapeHtmlValue, normalizeStudentId, allocateHeavyCapacity,
+        SDIReportApp, escapeHtmlValue, normalizeStudentId, allocateHeavyCapacity, heavyCapacityNote,
         checkUploadSignature, searchStudentSessions, SDI_MAX_UPLOAD_BYTES
     };
 }
