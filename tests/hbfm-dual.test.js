@@ -66,4 +66,27 @@ assert.deepStrictEqual(alloc, { HT: { cap: 0, emp: 0 }, HB: { cap: 24, emp: 19 }
 alloc = allocateHeavyCapacity(24, 9, 15, 0);
 assert.deepStrictEqual(alloc, { HT: { cap: 24, emp: 9 }, HB: { cap: 0, emp: 0 } });
 
+// سطر السعة بعد الخصم في بطاقتي الشاحنة والباص
+const { heavyCapacityNote } = require('../js/app');
+assert.strictEqual(
+    heavyCapacityNote('HT', { cap: 43, grossCap: 48, deducted: 5 }, true),
+    'السعة 43 (48 − 5 باص مشترك)');
+assert.strictEqual(
+    heavyCapacityNote('HT', { cap: 43, grossCap: 48, deducted: 5 }, false),
+    'Capacity 43 (48 − 5 shared bus)');
+assert.strictEqual(
+    heavyCapacityNote('HB', { cap: 5, grossCap: 0, sharedBus: 5, fullCap: 0 }, true),
+    'السعة 5 (باص مدرب مشترك، خُصمت من سعة الشاحنة)');
+// مدربان مختلفان: سعة كاملة 24 لكل مدرب دون خصم
+assert.strictEqual(
+    heavyCapacityNote('HT', { cap: 24, grossCap: 24, deducted: 0 }, true),
+    'السعة 24 (كاملة، 24 لكل مدرب)');
+assert.strictEqual(
+    heavyCapacityNote('HB', { cap: 24, grossCap: 24, sharedBus: 0, fullCap: 24 }, true),
+    'السعة 24 (كاملة، 24 لكل مدرب)');
+// باص مشترك وباص مستقل معاً
+assert.strictEqual(
+    heavyCapacityNote('HB', { cap: 29, grossCap: 24, sharedBus: 5, fullCap: 24 }, true),
+    'السعة 29 (24 كاملة + 5 باص مشترك خُصمت من الشاحنة)');
+
 console.log('hbfm dual-category tests passed');

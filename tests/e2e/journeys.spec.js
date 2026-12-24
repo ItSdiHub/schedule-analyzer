@@ -200,6 +200,12 @@ test('HBFM: heavy-bus KPI card shows non-zero occupied after Availability upload
     await expect(hbCard.locator('.cat-kpi-val').first()).toHaveText('2');
     const hbOcc = await page.evaluate(() => window.app.computeStats().categories.HB.occ);
     expect(hbOcc).toBe(2);
+    // Capacity-after-deduction lines on both heavy cards (dual trainer:
+    // 2 bus sessions deducted from the shared 24 truck capacity).
+    await expect(page.locator('[data-capacity-note="HT"]'))
+        .toHaveText('السعة 22 (24 − 2 باص مشترك)');
+    await expect(page.locator('[data-capacity-note="HB"]'))
+        .toHaveText('السعة 2 (باص مدرب مشترك، خُصمت من سعة الشاحنة)');
 });
 
 test('users: admin creates a viewer, viewer is view-only, password change and logout work', async ({ page }) => {
