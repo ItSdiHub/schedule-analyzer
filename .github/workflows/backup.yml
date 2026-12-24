@@ -1,0 +1,59 @@
+name: Daily state backup
+
+# Exports the Neon state to a checksummed backup and stores it as a
+# private repository artifact (14-day retention). This is a safety net,
+# not long-term archival storage; see README "Backups".
+#
+# Requires repository secrets (Settings -> Secrets and variables ->
+# Actions), added by the repository owner:
+#   DATABASE_URL            Neon connection string (required)
+#   BACKUP_ENCRYPTION_KEY   optional passphrase; strongly recommended
+#                           because artifacts contain student data
+# Until DATABASE_URL exists the job skips quietly with a notice.
+
+on:
+  schedule:
+    - cron: '17 1 * * *' # daily 01:17 UTC (05:17 Asia/Dubai)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check backup secrets are configured
+        id: gate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::notice::DATABASE_URL secret is not set; skipping backup. Add it under Settings -> Secrets and variables -> Actions to enable daily backups."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install dependencies
+        if: steps.gate.outputs.enabled == 'true'
+        run: npm ci --omit=dev
+      - name: Export state backup
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+          BACKUP_DIR: ${{ runner.temp }}/backups
+        run: node scripts/backup-state.js
+      - name: Upload backup artifact (private, 14 days)
+        if: steps.gate.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: state-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/backups/
+          retention-days: 14
+          if-no-files-found: error
