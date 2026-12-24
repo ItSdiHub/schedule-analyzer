@@ -5443,6 +5443,53 @@ class SDIReportApp {
         setTimeout(() => window.print(), 300);
     }
 
+    /* ================= طباعة مضغوطة للحصص الفارغة النهائية (أقل أوراق) ================= */
+    buildCompactEmptyModel() {
+        if (typeof SDICompactEmptyReport === 'undefined') return null;
+        let rows = [];
+        if (this.freeSlotsData && typeof SDIThreeWayComparison !== 'undefined') {
+            const result = SDIThreeWayComparison.compare(this.instructors, this.dayPlanData, this.freeSlotsData);
+            // المدربون المشتركون مع Availability فقط: جداول Free Slots الكاملة
+            // البياض (مشرف/محاضر) ليست حصصًا فارغة قابلة للجدولة.
+            rows = result.overlapRows || [];
+        } else {
+            // بلا Free Slots: نمط Availability (مجموعتا السبت/الأحد) كحصص فارغة ظاهرة
+            const groupLabel = { sat: 'SAT-MON-WED', sun: 'SUN-TUE-THU' };
+            (this.instructors || []).forEach(inst => {
+                (inst.slotsRows || []).forEach(row => {
+                    const slotNum = parseInt(String(row.slotDisplay).replace(/\D/g, ''), 10);
+                    ['sat', 'sun'].forEach(group => {
+                        const occupied = row[group] === 'مشغولة' || row[group] === 'occupied';
+                        rows.push({
+                            instructorId: String(inst.id), instructorName: inst.name,
+                            date: groupLabel[group], day: '', slot: slotNum, time: '',
+                            classification: occupied ? 'CONFIRMED_ALL_THREE' : 'ALL_EMPTY_FREE',
+                            isError: false
+                        });
+                    });
+                });
+            });
+        }
+        return SDICompactEmptyReport.buildModel(rows, this.instructors);
+    }
+
+    printCompactEmptySlots() {
+        const model = this.buildCompactEmptyModel();
+        if (!model) return;
+        let container = document.getElementById('compact-print-container');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'compact-print-container';
+            document.body.appendChild(container);
+        }
+        const issuedAt = new Date().toLocaleString(this.lang === 'ar' ? 'ar-AE' : 'en-GB', { hour12: false });
+        container.innerHTML = SDICompactEmptyReport.renderHtml(model, { lang: this.lang, issuedAt });
+        document.body.classList.add('printing-compact');
+        const cleanup = () => document.body.classList.remove('printing-compact');
+        window.addEventListener('afterprint', cleanup, { once: true });
+        setTimeout(() => { window.print(); setTimeout(cleanup, 800); }, 100);
+    }
+
     /* ================= تحميل بيانات عيّنة خطة اليوم (بطلب صريح، ليست رسمية) ================= */
     loadDefaultDayPlanSample() {
         if (typeof DEFAULT_DAY_PLAN_DATA !== 'undefined') {

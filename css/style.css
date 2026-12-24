@@ -2649,3 +2649,43 @@ body.dark-theme .slot-student-mini {
     font-weight: 600;
 }
 
+
+/* ================= التقرير المضغوط للحصص الفارغة النهائية ================= */
+#compact-print-container { display: none; }
+.compact-report { font-family: inherit; color: #0f172a; background: #fff; }
+.compact-head { display: flex; align-items: center; gap: 14px; background: linear-gradient(135deg,#09296b,#051944); color:#fff; border-bottom: 3px solid #f37421; border-radius: 8px; padding: 10px 16px; margin-bottom: 10px; }
+.compact-logo { height: 40px; width: auto; object-fit: contain; }
+.compact-head-text { flex: 1; }
+.compact-head-text h1 { font-size: 16pt; margin: 0 0 2px; font-weight: 800; }
+.compact-head-text p { font-size: 9pt; margin: 0; color: #dbeafe; line-height: 1.4; }
+.compact-head-meta { text-align: center; font-size: 9.5pt; line-height: 1.5; background: rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25); border-radius: 8px; padding: 6px 12px; white-space: nowrap; }
+.compact-head-meta strong { font-size: 16pt; color: #6ee7b7; }
+.compact-table { width: 100%; border-collapse: collapse; margin-bottom: 7px; font-size: 9.5pt; line-height: 1.35; }
+.compact-table caption { caption-side: top; text-align: start; padding: 4px 2px; }
+.compact-date { font-weight: 800; font-size: 12pt; color: #09296b; }
+.compact-day-total { font-size: 9.5pt; color: #047857; font-weight: 700; margin-inline-start: 10px; }
+.compact-table th { background: #09296b; color: #fff; padding: 4px 8px; text-align: start; font-size: 9.5pt; }
+.compact-table td { border: 1px solid #cbd5e1; padding: 2px 8px; vertical-align: middle; }
+.compact-table tbody tr:nth-child(even) { background: #f0fdf4; }
+.compact-table .c-inst { width: 30%; }
+.compact-table .c-count { width: 64px; text-align: center; }
+.compact-id { color: #64748b; font-size: 9pt; }
+.compact-meta { color: #64748b; font-size: 8.5pt; margin-inline-start: 6px; }
+.compact-count { display: inline-block; min-width: 26px; background: #047857; color:#fff; font-weight: 800; border-radius: 999px; padding: 1px 8px; }
+.compact-chip { display: inline-block; background: #dcfce7; border: 1px solid #86efac; color: #14532d; font-weight: 700; border-radius: 6px; padding: 1px 8px; margin: 1px 2px; direction: ltr; unicode-bidi: embed; white-space: nowrap; }
+.compact-day-empty { font-size: 10pt; color: #475569; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:6px; padding:5px 10px; margin-bottom:8px; }
+.compact-summary, .compact-none { font-size: 9.5pt; color: #475569; margin: 4px 0 8px; }
+.compact-errors { border: 1.5px solid #f59e0b; background: #fffbeb; border-radius: 8px; padding: 8px 12px; margin-top: 6px; }
+.compact-errors h2 { font-size: 11pt; margin: 0 0 6px; color: #92400e; }
+.compact-errors-table { font-size: 9pt; margin-bottom: 2px; }
+.compact-errors-table th { background: #92400e; }
+.compact-foot { margin-top: 8px; padding-top: 5px; border-top: 1px solid #e2e8f0; font-size: 8.5pt; color: #64748b; display:flex; justify-content: space-between; }
+
+@media print {
+    @page compact { size: A4 landscape; margin: 8mm; }
+    body.printing-compact #compact-print-container { display: block !important; page: compact; }
+    body.printing-compact > *:not(#compact-print-container) { display: none !important; }
+    .compact-table tr { break-inside: avoid; }
+    .compact-chip-error { background:#fef3c7; border-color:#fcd34d; color:#78350f; }
+    .compact-table thead { display: table-header-group; }
+}

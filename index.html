@@ -105,6 +105,9 @@
                 <button class="btn btn-primary" onclick="app.printReport('report2')" title="طباعة تقرير الحصص الفارغة فقط كـ PDF (5 صفحات)">
                     <span>🖨️</span> <span data-i18n="btnPrintReport2">طباعة الحصص الفارغة (5 صفحات)</span>
                 </button>
+                <button class="btn btn-success" onclick="app.printCompactEmptySlots()" title="طباعة مضغوطة للحصص الفارغة النهائية بعد المطابقة الثلاثية — أقل عدد أوراق A4 أفقي">
+                    <span>🗜️</span> <span data-i18n="btnPrintCompact">طباعة مضغوطة للفارغة (أقل أوراق)</span>
+                </button>
                 <button class="btn btn-success" onclick="app.printReport('all')" title="طباعة الحزمة الكاملة كـ PDF (7 صفحات متتالية)">
                     <span>📑</span> <span data-i18n="btnPrintAll">طباعة الحزمة كاملة (7 صفحات PDF)</span>
                 </button>
@@ -170,7 +173,10 @@
                     <strong style="color: #0f172a; font-size: 15px;" data-i18n="r2BannerTitle">🗓️ التقرير الثاني: التقرير التفصيلي للحصص الفارغة (موزع حسب الأيام)</strong>
                     <div style="font-size: 12px; color: #64748b;" data-i18n="r2BannerSub">مطابق بنسبة 100% للتقرير المعتمد (مقسم لجميع المدربين المستخرجين من الملف في نفس الوقت)</div>
                 </div>
+                <span>
+                <button class="btn btn-success btn-sm" onclick="app.printCompactEmptySlots()" data-i18n="btnPrintCompact">🗜️ طباعة مضغوطة للفارغة (أقل أوراق)</button>
                 <button class="btn btn-success btn-sm" onclick="app.printReport('report2')" data-i18n="r2BannerBtn">🖨️ حفظ كـ PDF الآن (تقرير الحصص الفارغة)</button>
+                </span>
             </div>
             <div id="report-2-container">
                 <!-- يتم تصييره ديناميكياً بواسطة JavaScript -->
@@ -516,6 +522,7 @@
 
     <!-- حاوية التنبيهات -->
     <div id="toast-container" class="toast-container no-print"></div>
+    <div id="compact-print-container"></div>
 
     <!-- المكتبات وسكربتات التطبيق -->
     <script src="vendor/pdf.min.js?v=2.7"></script>
@@ -529,6 +536,7 @@
     <script src="js/comparisonEngine.js?v=2.7"></script>
     <script src="js/freeSlotsParser.js?v=3.0"></script>
     <script src="js/threeWayComparison.js?v=3.0"></script>
+    <script src="js/compactEmptyReport.js?v=1.0"></script>
     <script src="js/translations.js?v=2.7"></script>
     <script src="js/app.js?v=2.7"></script>
 </body>
