@@ -36,7 +36,7 @@ assert.ok(indexHtml.includes('id="warnings-live"'));
 assert.ok(indexHtml.includes('role="tablist"'));
 assert.strictEqual((indexHtml.match(/role="tab"/g) || []).length, 5);
 assert.strictEqual((indexHtml.match(/role="tabpanel"/g) || []).length, 5);
-assert.strictEqual((indexHtml.match(/role="dialog" aria-modal="true"/g) || []).length, 4);
+assert.strictEqual((indexHtml.match(/role="dialog" aria-modal="true"/g) || []).length, 5);
 assert.ok(appJs.includes("setAttribute('aria-selected'"), 'switchTab updates aria-selected');
 assert.ok(indexHtml.includes('data-i18n-aria-label="ariaClose"'), 'close buttons have accessible names');
 assert.ok(indexHtml.includes('data-i18n-aria-label="ariaThemeToggle"'), 'theme button has accessible name');

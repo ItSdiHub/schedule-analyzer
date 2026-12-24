@@ -68,6 +68,12 @@
                 <button class="theme-btn" data-action="toggle-theme" aria-label="تبديل الوضع الليلي / الفاتح" data-i18n-aria-label="ariaThemeToggle" title="تبديل الوضع الليلي / الفاتح">
                     <span id="theme-icon">🌙</span>
                 </button>
+
+                <!-- المستخدم الحالي وإدارة الحساب -->
+                <span class="user-chip" id="current-user-chip" style="display:none"></span>
+                <button class="btn btn-outline btn-sm" id="manage-users-btn" data-action="manage-users" style="display:none">👥 <span id="manage-users-text">المستخدمون</span></button>
+                <button class="btn btn-outline btn-sm" id="change-password-btn" data-action="change-password" style="display:none">🔑 <span id="change-password-text">كلمة المرور</span></button>
+                <button class="btn btn-outline btn-sm" id="logout-btn" data-action="logout" style="display:none">🚪 <span id="logout-text">خروج</span></button>
             </div>
         </div>
     </header>
@@ -518,6 +524,17 @@
                     <button class="btn btn-outline" data-action="close-reset" data-i18n="btnCancel">إلغاء</button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- إدارة المستخدمين (للمدير) وتغيير كلمة المرور -->
+    <div id="users-modal" class="sdi-modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="users-modal-title">
+        <div class="sdi-modal-card" style="max-width: 760px; width: 94%;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h3 id="users-modal-title" style="margin:0;">👥 إدارة المستخدمين والصلاحيات</h3>
+                <button type="button" class="modal-close-btn" aria-label="إغلاق" data-action="close-users-modal">&times;</button>
+            </div>
+            <div id="users-modal-body"></div>
         </div>
     </div>
 

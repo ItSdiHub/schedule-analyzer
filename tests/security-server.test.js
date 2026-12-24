@@ -20,8 +20,16 @@ const WebSocket = require('ws');
 
 const ROOT = path.join(__dirname, '..');
 const PASSWORD = 'security-test-password';
-const AUTH = 'Basic ' + Buffer.from(`admin:${PASSWORD}`).toString('base64');
-const WRONG_AUTH = 'Basic ' + Buffer.from('admin:wrong-password').toString('base64');
+let AUTH_COOKIE = '';
+async function login(port, password = PASSWORD) {
+    const res = await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}` },
+        body: JSON.stringify({ username: 'admin', password })
+    });
+    const text = await res.text();
+    return { status: res.status, cookie: (res.headers.get('set-cookie') || '').split(';')[0], text };
+}
 
 function tmpStateFile() {
     return path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sdi-sec-')), 'app-state.json');
@@ -67,7 +75,7 @@ function waitExit(child, timeoutMs = 10000) {
 async function req(port, method, urlPath, body, headers = {}) {
     const res = await fetch(`http://127.0.0.1:${port}${urlPath}`, {
         method,
-        headers: { 'Content-Type': 'application/json', Authorization: AUTH, ...headers },
+        headers: { 'Content-Type': 'application/json', Cookie: AUTH_COOKIE, 'X-SDI-Request': '1', ...headers },
         body: body === undefined ? undefined : (typeof body === 'string' ? body : JSON.stringify(body))
     });
     const text = await res.text();
@@ -104,6 +112,10 @@ async function testMainServer() {
     const port = 5431;
     const server = await waitReady(spawnServer(port));
     try {
+        const session = await login(port);
+        assert.strictEqual(session.status, 200, 'seeded admin login must succeed');
+        AUTH_COOKIE = session.cookie;
+        assert.ok(AUTH_COOKIE.startsWith('sdi_session='), 'session cookie issued');
         // --- 8) ترويسات أمنية على الصفحة والـAPI والأخطاء ---
         let r = await req(port, 'GET', '/');
         assert.strictEqual(r.status, 200);
@@ -154,7 +166,7 @@ async function testMainServer() {
         assert.strictEqual(r.json.saved, true);
         const v1 = r.json.version;
 
-        // غياب Origin مع مصادقة صحيحة مقبول (عميل غير متصفح)
+        // غياب Origin مع X-SDI-Request مقبول (عميل غير متصفح)
         r = await req(port, 'POST', '/api/state', { instructors: [inst('100001'), inst('200002')], version: v1 });
         assert.strictEqual(r.status, 200, 'absent Origin with valid auth must succeed');
         const v2 = r.json.version;
@@ -191,9 +203,9 @@ async function testMainServer() {
             assert.strictEqual(r.status, 404, `${p} must be 404, got ${r.status}`);
         }
         // traversal خام لا يصل لملفات خارج القائمة
-        let raw = await rawReq(port, 'GET', '/js/%2e%2e/server.js', { Authorization: AUTH });
+        let raw = await rawReq(port, 'GET', '/js/%2e%2e/server.js', { Cookie: AUTH_COOKIE });
         assert.strictEqual(raw.status, 404, 'encoded traversal must be 404');
-        raw = await rawReq(port, 'GET', '/js/../server.js', { Authorization: AUTH });
+        raw = await rawReq(port, 'GET', '/js/../server.js', { Cookie: AUTH_COOKIE });
         assert.strictEqual(raw.status, 404, 'dot-dot traversal must be 404');
         // ملفات عامة مشروعة تعمل
         for (const p of ['/index.html', '/css/style.css', '/js/app.js', '/assets/sdi-logo.png']) {
@@ -214,14 +226,26 @@ async function testMainServer() {
             assert.strictEqual(anon.status, 200, `${p} must be public, got ${anon.status}`);
             await anon.arrayBuffer();
         }
-        for (const p of ['/', '/index.html', '/api/state', '/data/app-state.json', '/.env']) {
+        for (const p of ['/', '/index.html']) {
+            const anon = await fetch(`http://127.0.0.1:${port}${p}`, { redirect: 'manual' });
+            assert.strictEqual(anon.status, 302, `${p} must redirect to login, got ${anon.status}`);
+            assert.strictEqual(anon.headers.get('location'), '/login');
+            await anon.text();
+        }
+        const loginPage = await fetch(`http://127.0.0.1:${port}/login`);
+        assert.strictEqual(loginPage.status, 200, 'login page is public');
+        assert.ok((await loginPage.text()).includes('login-form'), 'login form present');
+        for (const p of ['/api/state', '/data/app-state.json']) {
             const anon = await fetch(`http://127.0.0.1:${port}${p}`);
             assert.strictEqual(anon.status, 401, `${p} must stay protected, got ${anon.status}`);
             await anon.text();
         }
+        const envAnon = await fetch(`http://127.0.0.1:${port}/.env`);
+        assert.ok([401, 404].includes(envAnon.status), '.env must not be served');
+        await envAnon.text();
 
         // --- 11) gzip + Cache-Control + ETag/304 ---
-        raw = await rawReq(port, 'GET', '/js/app.js', { Authorization: AUTH, 'Accept-Encoding': 'gzip' });
+        raw = await rawReq(port, 'GET', '/js/app.js', { Cookie: AUTH_COOKIE, 'Accept-Encoding': 'gzip' });
         assert.strictEqual(raw.status, 200);
         assert.strictEqual(raw.headers['content-encoding'], 'gzip', 'static JS must be gzipped');
         assert.strictEqual(raw.body[0], 0x1f, 'gzip magic byte');
@@ -229,7 +253,7 @@ async function testMainServer() {
         assert.ok((raw.headers['cache-control'] || '').includes('max-age='), 'static max-age');
         assert.ok(raw.headers.etag, 'ETag present');
         raw = await rawReq(port, 'GET', '/js/app.js',
-            { Authorization: AUTH, 'If-None-Match': raw.headers.etag });
+            { Cookie: AUTH_COOKIE, 'If-None-Match': raw.headers.etag });
         assert.strictEqual(raw.status, 304, 'ETag revalidation must return 304');
 
         // --- 15) healthz سليم محليًا دون تفاصيل داخلية ---
@@ -244,7 +268,7 @@ async function testMainServer() {
         // --- 1) WebSocket: أصل خارجي مرفوض، نفس الأصل وغيابه مع مصادقة مقبولان ---
         await new Promise((resolve, reject) => {
             const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, {
-                headers: { Authorization: AUTH, Origin: 'https://evil.example.com' }
+                headers: { Cookie: AUTH_COOKIE, Origin: 'https://evil.example.com' }
             });
             const timer = setTimeout(() => reject(new Error('foreign WS neither opened nor rejected')), 5000);
             ws.on('open', () => { clearTimeout(timer); ws.close(); reject(new Error('foreign-origin WS must be rejected')); });
@@ -256,7 +280,7 @@ async function testMainServer() {
         });
         await new Promise((resolve, reject) => {
             const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, {
-                headers: { Authorization: AUTH, Origin: `http://127.0.0.1:${port}` }
+                headers: { Cookie: AUTH_COOKIE, Origin: `http://127.0.0.1:${port}` }
             });
             const timer = setTimeout(() => reject(new Error('same-origin WS timeout')), 5000);
             ws.on('message', data => {
@@ -267,9 +291,8 @@ async function testMainServer() {
         });
 
         // --- 15) سجل منظم: فشل دخول دون كلمة مرور ---
-        const bad = await fetch(`http://127.0.0.1:${port}/api/info`, { headers: { Authorization: WRONG_AUTH } });
+        const bad = await login(port, 'wrong-password');
         assert.strictEqual(bad.status, 401);
-        await bad.text();
         await new Promise(r2 => setTimeout(r2, 200));
         assert.ok(server.output.includes('"event":"auth_failure"'), 'structured auth_failure log');
         assert.ok(server.output.includes('"event":"origin_rejected"'), 'structured origin_rejected log');
@@ -325,9 +348,14 @@ async function testDatabaseDown() {
         SDI_DB_CONNECT_ATTEMPTS: '2',
         SDI_DB_RETRY_DELAY_MS: '50',
         SDI_DB_RECONNECT_MS: '60000',
-        SDI_SAVE_TIMEOUT_MS: '3000'
+        SDI_SAVE_TIMEOUT_MS: '3000',
+        // مخزن مستخدمين محلي للاختبار فقط حتى يمكن الدخول أثناء انقطاع Neon
+        SDI_AUTH_FILE: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sdi-auth-')), 'app-users.json')
     }));
     try {
+        const session = await login(port);
+        assert.strictEqual(session.status, 200, 'login works with local auth store');
+        AUTH_COOKIE = session.cookie;
         // healthz: 503 دون تسريب تفاصيل الخطأ
         const health = await fetch(`http://127.0.0.1:${port}/healthz`);
         const text = await health.text();

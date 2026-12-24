@@ -2753,3 +2753,43 @@ body.dark-theme tr.student-row-three-plus { background: #3b0d0d; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- تسجيل الدخول والمستخدمون ---------- */
+.login-wrap {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 20px; background: var(--bg-main, #f1f5f9);
+}
+.login-card {
+    background: var(--bg-surface, #fff); border: 1px solid var(--border-color, #e2e8f0);
+    border-radius: 16px; padding: 32px 28px; width: 100%; max-width: 400px;
+    display: flex; flex-direction: column; gap: 10px; text-align: center;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+}
+.login-card img { margin: 0 auto; }
+.login-card h1 { margin: 4px 0 0; font-size: 24px; }
+.login-card p { margin: 0 0 8px; color: var(--text-muted, #64748b); font-size: 14px; }
+.login-card label { text-align: start; font-weight: 700; font-size: 14px; }
+.login-card input {
+    min-height: 48px; font-size: 16px; padding: 10px 14px; border-radius: 10px;
+    border: 1.5px solid var(--border-color, #cbd5e1); background: var(--bg-surface, #fff);
+    color: inherit; width: 100%; box-sizing: border-box;
+}
+.login-card .btn { min-height: 48px; justify-content: center; }
+.login-error { color: #b91c1c !important; font-weight: 700; }
+.user-chip {
+    display: inline-flex; align-items: center; gap: 6px; font-weight: 700;
+    font-size: 13px; padding: 6px 10px; border-radius: 999px;
+    border: 1px solid var(--border-color, #cbd5e1);
+}
+.users-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.users-table th, .users-table td {
+    padding: 8px; border-bottom: 1px solid var(--border-color, #e2e8f0);
+    text-align: start; vertical-align: middle;
+}
+.users-form-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px; align-items: end; margin: 14px 0;
+}
+body.role-viewer [data-action="upload-availability"],
+body.role-viewer [data-action="upload-dayplan"],
+body.role-viewer [data-action="upload-free-slots"] { display: none !important; }

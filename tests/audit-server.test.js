@@ -16,8 +16,18 @@ const { spawn } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 const PASSWORD = 'audit-test-password';
-const AUTH = 'Basic ' + Buffer.from(`admin:${PASSWORD}`).toString('base64');
-const WRONG_AUTH = 'Basic ' + Buffer.from('admin:wrong').toString('base64');
+let AUTH_COOKIE = '';
+async function login(port) {
+    const res = await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}` },
+        body: JSON.stringify({ username: 'admin', password: PASSWORD })
+    });
+    assert.strictEqual(res.status, 200, 'seeded admin login must succeed');
+    await res.text();
+    AUTH_COOKIE = (res.headers.get('set-cookie') || '').split(';')[0];
+    assert.ok(AUTH_COOKIE.startsWith('sdi_session='), 'session cookie issued');
+}
 
 function startServer(port, stateFile) {
     const env = { ...process.env, PORT: String(port), SDI_STATE_FILE: stateFile, DATABASE_URL: '', APP_PASSWORD: PASSWORD, APP_USERNAME: 'admin' };
@@ -35,7 +45,7 @@ function startServer(port, stateFile) {
 async function req(port, method, urlPath, body, headers = {}) {
     const res = await fetch(`http://127.0.0.1:${port}${urlPath}`, {
         method,
-        headers: { 'Content-Type': 'application/json', Authorization: AUTH, ...headers },
+        headers: { 'Content-Type': 'application/json', Cookie: AUTH_COOKIE, 'X-SDI-Request': '1', ...headers },
         body: body === undefined ? undefined : (typeof body === 'string' ? body : JSON.stringify(body))
     });
     return { status: res.status, headers: res.headers, json: await res.json().catch(() => ({})) };
@@ -48,6 +58,7 @@ async function testServer() {
     const stateFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sdi-audit-')), 'app-state.json');
     const server = await startServer(port, stateFile);
     try {
+        await login(port);
         // الحالة الأولية ونسختها
         let r = await req(port, 'GET', '/api/state');
         assert.strictEqual(r.status, 200);
@@ -112,7 +123,11 @@ async function testServer() {
         // 10) محاولات دخول فاشلة متكررة تصل إلى 429
         let lastStatus = 0;
         for (let i = 0; i < 12; i++) {
-            const res = await fetch(`http://127.0.0.1:${port}/api/info`, { headers: { Authorization: WRONG_AUTH } });
+            const res = await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}` },
+                body: JSON.stringify({ username: 'admin', password: 'wrong' })
+            });
             lastStatus = res.status;
             await res.text().catch(() => {});
         }

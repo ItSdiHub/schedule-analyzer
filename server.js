@@ -10,10 +10,11 @@
  * 4. دعم تعدد المستخدمين على نفس الشبكة المحلية (LAN / Wi-Fi).
  *
  * قرارات أمنية (2026-12-24):
+ * - مصادقة بجلسة كوكي HttpOnly ونظام مستخدمين بصلاحيات (auth.js) بدل
+ *   Basic Auth؛ APP_USERNAME/APP_PASSWORD لزرع أول مدير فقط.
  * - Origin: أصل خارجي على POST/WebSocket يُرفض دائمًا (403). غياب Origin
- *   يُقبل فقط مع مصادقة Basic صحيحة، أو في الوضع المحلي بلا APP_PASSWORD
- *   (المتصفحات ترسل Origin دائمًا في POST/WS، فحماية CSRF قائمة؛ والغياب
- *   يعني عميلًا غير متصفح). Sec-Fetch-Site: cross-site يُرفض أيضًا.
+ *   يُقبل فقط مع ترويسة X-SDI-Request (عميل غير متصفح) أو في الوضع
+ *   المحلي بلا APP_PASSWORD. Sec-Fetch-Site: cross-site يُرفض أيضًا.
  * - Fail-closed: بيئة إنتاج (NODE_ENV=production أو DATABASE_URL موجود)
  *   بلا APP_PASSWORD = رفض إقلاع. محليًا يُسمح مع تحذير صريح في السجل.
  * - أخطاء API بصيغة Problem Details (RFC 9457) مع حقل error القديم توافقًا.
@@ -26,12 +27,12 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const zlib = require('zlib');
-const crypto = require('crypto');
 const { WebSocketServer, WebSocket } = require('ws');
 const {
     initDatabase, queueSaveState, clearDatabase, databaseStatus,
     setReconnectHandler, flushSaveQueue, closeDatabase
 } = require('./db');
+const auth = require('./auth');
 
 const PORT = process.env.PORT || 5173;
 const MAX_BODY_BYTES = 5 * 1024 * 1024; // حد حجم جسم الطلب/رسالة WebSocket
@@ -326,7 +327,6 @@ const AUTH_FAIL_LIMIT = 10;
 const AUTH_WINDOW_MS = 5 * 60 * 1000;
 const AUTH_BLOCK_MS = 5 * 60 * 1000;
 const authFailures = new Map(); // ip -> { fails: [timestamps], blockedUntil }
-const authSuccessLoggedAt = new Map(); // ip -> ts (تسجيل نجاح واحد كل 10 دقائق لكل IP)
 
 function clientIp(req) {
     return req.socket?.remoteAddress || 'unknown';
@@ -357,28 +357,22 @@ function clearAuthFailures(req) {
     authFailures.delete(clientIp(req));
 }
 
-function logAuthSuccess(req) {
-    if (!process.env.APP_PASSWORD) return;
-    const ip = clientIp(req);
-    const last = authSuccessLoggedAt.get(ip) || 0;
-    if (Date.now() - last < 10 * 60 * 1000) return;
-    authSuccessLoggedAt.set(ip, Date.now());
-    logEvent('auth_success', { ip, user: process.env.APP_USERNAME || 'admin' });
+const AUTH_ENABLED = !!process.env.APP_PASSWORD;
+// وضع محلي بلا APP_PASSWORD: مدير تطويري ضمني (تحذير عند الإقلاع)
+const DEV_ADMIN = { username: 'dev-admin', role: 'admin' };
+
+async function currentUser(req) {
+    if (!AUTH_ENABLED) return DEV_ADMIN;
+    try {
+        await auth.ensureSeedAdmin();
+        return await auth.resolveSession(auth.sessionTokenFromRequest(req));
+    } catch (e) {
+        return null; // قاعدة منقطعة: لا دخول بلا تحقق (fail closed)
+    }
 }
 
-function isAuthorized(req) {
-    const password = process.env.APP_PASSWORD;
-    if (!password) return true;
-    const username = process.env.APP_USERNAME || 'admin';
-    const header = req.headers.authorization || '';
-    if (!header.startsWith('Basic ')) return false;
-    const decoded = Buffer.from(header.slice(6), 'base64').toString('utf8');
-    const expected = Buffer.from(`${username}:${password}`, 'utf8');
-    const actual = Buffer.from(decoded, 'utf8');
-    // مقارنة ثابتة الزمن عبر تجزئة حتى لا يتسرب الطول
-    const a = crypto.createHash('sha256').update(actual).digest();
-    const b = crypto.createHash('sha256').update(expected).digest();
-    return crypto.timingSafeEqual(a, b);
+function hasRole(user, roles) {
+    return !!user && roles.includes(user.role);
 }
 
 // ---------- فحص Origin صارم ----------
@@ -391,15 +385,16 @@ function effectiveHost(req) {
 
 /**
  * Returns true when the request may proceed.
- * Foreign Origin -> always rejected. Missing Origin -> allowed only with
- * valid Basic auth, or in local no-password mode (see header decision).
+ * Foreign Origin -> always rejected. Missing Origin -> allowed only for
+ * non-browser clients sending X-SDI-Request, or in local no-auth mode.
+ * Cookie-authenticated browser POSTs always carry Origin, so CSRF holds.
  */
 function originAllowed(req) {
     const fetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
     if (fetchSite === 'cross-site') return false;
     const origin = req.headers.origin;
     if (!origin) {
-        return !process.env.APP_PASSWORD || isAuthorized(req);
+        return !AUTH_ENABLED || req.headers['x-sdi-request'] === '1';
     }
     try {
         return new URL(origin).host === effectiveHost(req);
@@ -464,6 +459,9 @@ function resolvePublicFile(pathname) {
     if (decoded === '/' || decoded === '/index.html') {
         return path.join(ROOT_DIR, 'index.html');
     }
+    if (decoded === '/login' || decoded === '/login.html') {
+        return path.join(ROOT_DIR, 'login.html');
+    }
     const segments = decoded.split('/').filter(Boolean);
     if (segments.length < 2) return null;
     if (!PUBLIC_DIRS.includes(segments[0])) return null;
@@ -479,9 +477,10 @@ function resolvePublicFile(pathname) {
 // أصول واجهة ثابتة (css/js/vendor/assets) تُقدَّم دون مصادقة: بعض
 // المتصفحات لا تعيد إرسال Basic Auth للموارد الفرعية فتظهر الصفحة
 // نصًا عاريًا بلا تنسيق. هي كود واجهة فقط بلا بيانات، والمستودع عام.
-// index.html والبيانات وAPI وWebSocket تبقى محمية.
+// index.html والبيانات وAPI وWebSocket تبقى محمية بجلسة المستخدم.
 function isPublicAsset(pathname) {
     if (pathname === '/' || pathname === '/index.html') return false;
+    if (pathname === '/login' || pathname === '/login.html') return true;
     return resolvePublicFile(pathname) !== null;
 }
 
@@ -566,8 +565,235 @@ function applyStatePayload(data, updatedBy) {
     appState.version = (appState.version || 1) + 1;
 }
 
+
+// ---------- واجهات المصادقة وإدارة المستخدمين ----------
+function readJsonBody(req, res, onBody) {
+    if (req.method === 'POST' && requestHasBody(req) && !hasJsonContentType(req)) {
+        sendProblem(req, res, 415, 'unsupported-media-type', 'Unsupported Media Type',
+            'POST requests with a body must use Content-Type: application/json.');
+        return;
+    }
+    readBody(req, res, (body) => {
+        let parsed = null;
+        try { parsed = body ? JSON.parse(body) : null; } catch (e) {
+            sendProblem(req, res, 400, 'malformed-json', 'Bad Request', 'Request body is not valid JSON.');
+            return;
+        }
+        onBody(parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {});
+    });
+}
+
+function closeUserSockets(username) {
+    wss.clients.forEach(ws => {
+        if (ws.authUser && ws.authUser.username === username) {
+            try { ws.close(4401, 'Session revoked'); } catch (e) { /* ignore */ }
+        }
+    });
+}
+
+async function handleAuthRoutes(req, res, pathname) {
+    if (pathname === '/api/auth/login' && req.method === 'POST') {
+        const blockedMs = authBlockedForMs(req);
+        if (blockedMs > 0) {
+            sendProblem(req, res, 429, 'too-many-auth-failures', 'Too Many Requests',
+                'Too many failed login attempts. Try again later.', {},
+                { 'Retry-After': String(Math.ceil(blockedMs / 1000)) });
+            return;
+        }
+        readJsonBody(req, res, async (body) => {
+            const username = auth.normalizeUsername(body.username);
+            const password = String(body.password || '');
+            try {
+                await auth.ensureSeedAdmin();
+                const record = AUTH_ENABLED ? await auth.getUser(username) : null;
+                const ok = !AUTH_ENABLED ||
+                    (!!record && !record.disabled &&
+                     auth.verifyPassword(password, record.passwordHash));
+                if (!ok) {
+                    if (!record) auth.verifyPassword(password, auth.DUMMY_HASH);
+                    recordAuthFailure(req);
+                    logEvent('auth_failure', { ip: clientIp(req), path: pathname, user: username || null });
+                    sendProblem(req, res, 401, 'invalid-credentials', 'Unauthorized',
+                        'Invalid username or password.');
+                    return;
+                }
+                clearAuthFailures(req);
+                const role = AUTH_ENABLED ? record.role : 'admin';
+                const name = AUTH_ENABLED ? record.username : DEV_ADMIN.username;
+                const session = AUTH_ENABLED
+                    ? await auth.createSession(name)
+                    : { token: 'dev', expiresAt: new Date(Date.now() + 3600000) };
+                logEvent('auth_success', { ip: clientIp(req), user: name, role });
+                sendJson(req, res, 200, { success: true, user: { username: name, role } },
+                    { 'Set-Cookie': auth.sessionCookieHeader(req, session.token, session.expiresAt) });
+            } catch (e) {
+                logEvent('auth_error', { message: e.message });
+                sendProblem(req, res, 503, 'auth-unavailable', 'Service Unavailable',
+                    'Authentication is temporarily unavailable. Try again shortly.');
+            }
+        });
+        return;
+    }
+
+    if (pathname === '/api/auth/logout' && req.method === 'POST') {
+        try { await auth.deleteSession(auth.sessionTokenFromRequest(req)); } catch (e) { /* ignore */ }
+        sendJson(req, res, 200, { success: true },
+            { 'Set-Cookie': auth.clearCookieHeader(req) });
+        return;
+    }
+
+    if (pathname === '/api/auth/me' && req.method === 'GET') {
+        const user = await currentUser(req);
+        if (!user) {
+            sendProblem(req, res, 401, 'authentication-required', 'Unauthorized',
+                'Authentication required. Please sign in.');
+            return;
+        }
+        sendJson(req, res, 200, { user });
+        return;
+    }
+
+    if (pathname === '/api/auth/change-password' && req.method === 'POST') {
+        const user = await currentUser(req);
+        if (!user) {
+            sendProblem(req, res, 401, 'authentication-required', 'Unauthorized',
+                'Authentication required. Please sign in.');
+            return;
+        }
+        readJsonBody(req, res, async (body) => {
+            if (!auth.validPassword(body.newPassword)) {
+                sendProblem(req, res, 422, 'weak-password', 'Unprocessable Entity',
+                    'New password must be at least 8 characters.');
+                return;
+            }
+            try {
+                const record = await auth.getUser(user.username);
+                if (!record || !auth.verifyPassword(String(body.currentPassword || ''), record.passwordHash)) {
+                    recordAuthFailure(req);
+                    logEvent('auth_failure', { ip: clientIp(req), path: pathname, user: user.username });
+                    sendProblem(req, res, 401, 'invalid-credentials', 'Unauthorized',
+                        'Current password is incorrect.');
+                    return;
+                }
+                await auth.updateUser(user.username, { password: body.newPassword });
+                await auth.revokeUserSessions(user.username);
+                closeUserSockets(user.username);
+                const session = await auth.createSession(user.username);
+                logEvent('password_changed', { user: user.username });
+                sendJson(req, res, 200, { success: true },
+                    { 'Set-Cookie': auth.sessionCookieHeader(req, session.token, session.expiresAt) });
+            } catch (e) {
+                logEvent('auth_error', { message: e.message });
+                sendProblem(req, res, 503, 'auth-unavailable', 'Service Unavailable',
+                    'Authentication is temporarily unavailable. Try again shortly.');
+            }
+        });
+        return;
+    }
+
+    sendProblem(req, res, 404, 'not-found', 'Not Found', 'The requested API resource does not exist.');
+}
+
+async function handleUserRoutes(req, res, pathname, user) {
+    if (!hasRole(user, ['admin'])) {
+        sendProblem(req, res, 403, 'forbidden-role', 'Forbidden',
+            'User management requires an admin account.');
+        return;
+    }
+    try {
+        if (pathname === '/api/users' && req.method === 'GET') {
+            sendJson(req, res, 200, { users: await auth.listUsers() });
+            return;
+        }
+        if (pathname === '/api/users' && req.method === 'POST') {
+            readJsonBody(req, res, async (body) => {
+                const username = auth.normalizeUsername(body.username);
+                const role = String(body.role || 'viewer');
+                if (!auth.validUsername(username)) {
+                    sendProblem(req, res, 422, 'invalid-username', 'Unprocessable Entity',
+                        'Username must be 2-40 chars: letters, digits, dot, dash, underscore.');
+                    return;
+                }
+                if (!auth.ROLES.includes(role)) {
+                    sendProblem(req, res, 422, 'invalid-role', 'Unprocessable Entity',
+                        'Role must be admin, editor, or viewer.');
+                    return;
+                }
+                if (!auth.validPassword(body.password)) {
+                    sendProblem(req, res, 422, 'weak-password', 'Unprocessable Entity',
+                        'Password must be at least 8 characters.');
+                    return;
+                }
+                if (await auth.getUser(username)) {
+                    sendProblem(req, res, 409, 'username-exists', 'Conflict',
+                        'A user with this username already exists.');
+                    return;
+                }
+                await auth.createUser(username, body.password, role);
+                logEvent('user_created', { by: user.username, user: username, role });
+                sendJson(req, res, 201, { success: true, users: await auth.listUsers() });
+            });
+            return;
+        }
+        const m = pathname.match(/^\/api\/users\/([a-z0-9._-]{2,40})$/);
+        if (m && req.method === 'POST') {
+            const target = m[1];
+            readJsonBody(req, res, async (body) => {
+                const record = await auth.getUser(target);
+                if (!record) {
+                    sendProblem(req, res, 404, 'user-not-found', 'Not Found', 'No such user.');
+                    return;
+                }
+                const fields = {};
+                if (body.password !== undefined) {
+                    if (!auth.validPassword(body.password)) {
+                        sendProblem(req, res, 422, 'weak-password', 'Unprocessable Entity',
+                            'Password must be at least 8 characters.');
+                        return;
+                    }
+                    fields.password = body.password;
+                }
+                if (body.role !== undefined) {
+                    if (!auth.ROLES.includes(body.role)) {
+                        sendProblem(req, res, 422, 'invalid-role', 'Unprocessable Entity',
+                            'Role must be admin, editor, or viewer.');
+                        return;
+                    }
+                    fields.role = body.role;
+                }
+                if (body.disabled !== undefined) fields.disabled = !!body.disabled;
+                // حماية من قفل النفس/آخر مدير خارجًا
+                const demoting = (fields.role && fields.role !== 'admin') || fields.disabled;
+                if (demoting && record.role === 'admin') {
+                    const admins = (await auth.listUsers())
+                        .filter(u => u.role === 'admin' && !u.disabled);
+                    if (admins.length <= 1) {
+                        sendProblem(req, res, 422, 'last-admin', 'Unprocessable Entity',
+                            'Cannot disable or demote the last active admin.');
+                        return;
+                    }
+                }
+                await auth.updateUser(target, fields);
+                if (fields.password !== undefined || fields.disabled || fields.role !== undefined) {
+                    await auth.revokeUserSessions(target);
+                    closeUserSockets(target);
+                }
+                logEvent('user_updated', { by: user.username, user: target,
+                    fields: Object.keys(fields) });
+                sendJson(req, res, 200, { success: true, users: await auth.listUsers() });
+            });
+            return;
+        }
+        sendProblem(req, res, 404, 'not-found', 'Not Found', 'The requested API resource does not exist.');
+    } catch (e) {
+        logEvent('auth_error', { message: e.message });
+        sendProblem(req, res, 503, 'auth-unavailable', 'Service Unavailable',
+            'Authentication is temporarily unavailable. Try again shortly.');
+    }
+}
+
 // إنشاء خادم HTTP
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
     applySecurityHeaders(req, res);
     const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const pathname = parsedUrl.pathname;
@@ -602,25 +828,26 @@ const server = http.createServer((req, res) => {
         return;
     }
 
-    const blockedMs = authBlockedForMs(req);
-    if (blockedMs > 0) {
-        sendProblem(req, res, 429, 'too-many-auth-failures', 'Too Many Requests',
-            'Too many failed login attempts. Try again later.', {},
-            { 'Retry-After': String(Math.ceil(blockedMs / 1000)) });
+    // --- واجهات المصادقة (دخول/خروج/هوية) ---
+    if (pathname.startsWith('/api/auth/')) {
+        await handleAuthRoutes(req, res, pathname);
         return;
     }
-    if (!isAuthorized(req)) {
-        if ((req.headers.authorization || '').startsWith('Basic ')) {
-            recordAuthFailure(req);
-            logEvent('auth_failure', { ip: clientIp(req), path: pathname });
+
+    const user = await currentUser(req);
+    req.authUser = user;
+    if (!user) {
+        // تنقّل متصفح للصفحة الرئيسية: إلى صفحة الدخول؛ API/بيانات: 401
+        if ((req.method === 'GET' || req.method === 'HEAD') &&
+            (pathname === '/' || pathname === '/index.html')) {
+            res.writeHead(302, { Location: '/login', 'Cache-Control': 'no-store' });
+            res.end();
+            return;
         }
         sendProblem(req, res, 401, 'authentication-required', 'Unauthorized',
-            'Authentication required.', {},
-            { 'WWW-Authenticate': 'Basic realm="SDI Schedule Analyzer"' });
+            'Authentication required. Please sign in.');
         return;
     }
-    clearAuthFailures(req);
-    logAuthSuccess(req);
 
     // CORS لنفس الأصل فقط بدل *
     res.setHeader('Vary', 'Origin, Accept-Encoding');
@@ -630,7 +857,7 @@ const server = http.createServer((req, res) => {
             if (new URL(origin).host === effectiveHost(req)) {
                 res.setHeader('Access-Control-Allow-Origin', origin);
                 res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-                res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+                res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-SDI-Request');
             }
         } catch (e) { /* Origin غير صالح: لا سماح CORS */ }
     }
@@ -649,12 +876,22 @@ const server = http.createServer((req, res) => {
     }
 
     // --- واجهات البرمجة REST API ---
+    if (pathname === '/api/users' || pathname.startsWith('/api/users/')) {
+        await handleUserRoutes(req, res, pathname, user);
+        return;
+    }
+
     if (pathname === '/api/state' && req.method === 'GET') {
         sendJson(req, res, 200, appState);
         return;
     }
 
     if (pathname === '/api/state' && req.method === 'POST') {
+        if (!hasRole(user, ['admin', 'editor'])) {
+            sendProblem(req, res, 403, 'forbidden-role', 'Forbidden',
+                'Viewers cannot save changes.');
+            return;
+        }
         readBody(req, res, async (body) => {
             let data;
             try {
@@ -701,6 +938,11 @@ const server = http.createServer((req, res) => {
     }
 
     if (pathname === '/api/reset' && req.method === 'POST') {
+        if (!hasRole(user, ['admin', 'editor'])) {
+            sendProblem(req, res, 403, 'forbidden-role', 'Forbidden',
+                'Viewers cannot reset data.');
+            return;
+        }
         readBody(req, res, async (body) => {
             let parsed;
             try {
@@ -717,6 +959,13 @@ const server = http.createServer((req, res) => {
                 logEvent('reset_rejected', { ip: clientIp(req), reason: 'unknown-reset-type' });
                 sendProblem(req, res, 422, 'unknown-reset-type', 'Unprocessable Entity',
                     'Reset type must be one of: wipe, default, slots. No state was changed.');
+                return;
+            }
+
+            if (resetType === 'wipe' && !hasRole(user, ['admin'])) {
+                logEvent('reset_rejected', { ip: clientIp(req), reason: 'wipe-requires-admin', user: user.username });
+                sendProblem(req, res, 403, 'forbidden-role', 'Forbidden',
+                    'Full wipe requires an admin account.');
                 return;
             }
 
@@ -810,7 +1059,7 @@ const server = http.createServer((req, res) => {
     }
 
     if (pathname.startsWith('/api/')) {
-        const known = ['/api/state', '/api/reset', '/api/info'].includes(pathname);
+        const known = ['/api/state', '/api/reset', '/api/info', '/api/users'].includes(pathname) || pathname.startsWith('/api/users/');
         if (known) {
             sendProblem(req, res, 405, 'method-not-allowed', 'Method Not Allowed',
                 `Method ${req.method} is not allowed on ${pathname}.`);
@@ -844,16 +1093,14 @@ const wss = new WebSocketServer({
             return done(false, 403, 'Cross-origin WebSocket connections are not allowed');
         }
         if (authBlockedForMs(info.req) > 0) return done(false, 429, 'Too many failed login attempts');
-        if (!isAuthorized(info.req)) {
-            if ((info.req.headers.authorization || '').startsWith('Basic ')) {
-                recordAuthFailure(info.req);
+        currentUser(info.req).then(user => {
+            if (!user) {
                 logEvent('auth_failure', { ip: clientIp(info.req), path: '/ws' });
+                return done(false, 401, 'Authentication required');
             }
-            return done(false, 401, 'Authentication required');
-        }
-        clearAuthFailures(info.req);
-        logAuthSuccess(info.req);
-        done(true);
+            info.req.authUser = user;
+            done(true);
+        }).catch(() => done(false, 503, 'Authentication unavailable'));
     }
 });
 
@@ -885,6 +1132,7 @@ wss.on('connection', (ws, req) => {
     const clientIpAddr = req.socket.remoteAddress;
     ws.clientId = 'client_' + Math.random().toString(36).substring(2, 9);
     ws.isAlive = true;
+    ws.authUser = req.authUser || DEV_ADMIN;
 
     console.log(`[SDI Realtime] New user connected (${ws.clientId}) from ${clientIpAddr}. Total online: ${wss.clients.size}`);
 
@@ -908,6 +1156,10 @@ wss.on('connection', (ws, req) => {
             const data = JSON.parse(message.toString());
 
             if (data.type === 'SYNC_STATE') {
+                if (!hasRole(ws.authUser, ['admin', 'editor'])) {
+                    ws.send(JSON.stringify({ type: 'STATE_REJECTED', error: 'forbidden-role', payload: appState }));
+                    return;
+                }
                 const invalid = validateStatePayload(data.payload);
                 if (invalid) {
                     ws.send(JSON.stringify({ type: 'STATE_REJECTED', error: 'invalid-state', reason: invalid, payload: appState }));
@@ -916,7 +1168,7 @@ wss.on('connection', (ws, req) => {
                 } else if (isStaleVersion(data.payload.version)) {
                     ws.send(JSON.stringify({ type: 'STATE_REJECTED', error: 'stale-state-version', payload: appState }));
                 } else {
-                    applyStatePayload(data.payload, data.userName || ws.clientId);
+                    applyStatePayload(data.payload, (ws.authUser && ws.authUser.username) || ws.clientId);
                     const action = data.action || 'تحديث البيانات';
                     const versionAtApply = appState.version;
 
@@ -980,6 +1232,7 @@ wss.on('close', () => {
 // عند عودة Neon بعد انقطاع: تبنّي نسخة القاعدة إن كانت أحدث، وإلا إعادة
 // حفظ حالة الذاكرة (التي قد تحمل تعديلات لم تُحفظ أثناء الانقطاع)
 setReconnectHandler(async (dbState) => {
+    try { await auth.ensureSeedAdmin(); } catch (e) { /* ignore */ }
     if (dbState && Array.isArray(dbState.instructors) &&
         (dbState.instructors.length > 0 || dbState.wiped) &&
         (dbState.version || 0) > (appState.version || 0)) {
@@ -995,6 +1248,7 @@ setReconnectHandler(async (dbState) => {
 
 async function startServer() {
     const dbState = await initDatabase();
+    try { await auth.ensureSeedAdmin(); } catch (e) { /* يُعاد عند أول دخول/عودة القاعدة */ }
     if (dbState && Array.isArray(dbState.instructors) && (dbState.instructors.length > 0 || dbState.wiped)) {
         if ((dbState.version || 0) >= (appState.version || 0)) {
             appState = dbState;
