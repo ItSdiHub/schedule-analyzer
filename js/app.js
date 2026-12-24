@@ -31,6 +31,25 @@ function normalizeStudentId(value) {
         .trim();
 }
 
+// سعة المدرب الثقيل مشتركة واحدة: 24 حصة إجمالية عبر مجموعتي الأيام
+// (السبت-الاثنين-الأربعاء، والأحد-الثلاثاء-الخميس؛ الجمعة إجازة بلا سعة)،
+// أي 12 حصة لكل مجموعة. عند اجتماع الشاحنة والباص مع نفس المدرب تُخصم
+// حصص الباص المشغولة من سعة الشاحنة المعتمدة (5 باص => 7 شاحنة في
+// المجموعة)، والفارغة المشتركة تُحسب مرة واحدة تحت الشاحنة. مدرب الباص
+// فقط سعته كالشاحنة تماماً (24) وفارغته تحت الباص.
+function allocateHeavyCapacity(cap, emp, occHT, occHB) {
+    const totalCap = Math.max(0, cap || 0);
+    const busOcc = Math.max(0, Math.min(occHB || 0, totalCap));
+    if (busOcc > 0 && !(occHT > 0)) {
+        // باص ثقيل فقط: السعة كاملة للباص
+        return { HT: { cap: 0, emp: 0 }, HB: { cap: totalCap, emp: Math.max(0, emp || 0) } };
+    }
+    return {
+        HT: { cap: totalCap - busOcc, emp: Math.max(0, emp || 0) },
+        HB: { cap: busOcc, emp: 0 }
+    };
+}
+
 const SDI_MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB لكل ملف مرفوع
 
 // فحص حجم وتوقيع ملف مرفوع قبل التحليل. bytes: أول بايتات الملف (Uint8Array/مصفوفة)
@@ -942,10 +961,21 @@ class SDIReportApp {
                 });
             });
             const catKey = (inst.category === 'LB') ? 'HB' : inst.category;
-            if (categories[catKey]) {
+            const isHeavy = catKey === 'HT' || catKey === 'HB' || occByCat.HT || occByCat.HB;
+            if (isHeavy && (catKey === 'HT' || catKey === 'HB')) {
+                // سعة مشتركة 24 عبر مجموعتي الأيام: حصص الباص تُخصم من
+                // سعة الشاحنة، والفارغة مرة واحدة، فلا مضاعفة ولا نسبة صفر
+                const alloc = allocateHeavyCapacity(cap, emp, occByCat.HT || 0, occByCat.HB || 0);
+                categories.HT.cap += alloc.HT.cap;
+                categories.HT.emp += alloc.HT.emp;
+                categories.HB.cap += alloc.HB.cap;
+                categories.HB.emp += alloc.HB.emp;
+                inst.heavyCapacity = alloc;
+                // ما لم يُنسب لفئة من كود دورة يبقى تحت الفئة الأساسية
+                categories[catKey].occ += Math.max(0, occ - occAttributed);
+            } else if (categories[catKey]) {
                 categories[catKey].cap += cap;
                 categories[catKey].emp += emp;
-                // ما لم يُنسب لفئة من كود دورة يبقى تحت الفئة الأساسية
                 categories[catKey].occ += Math.max(0, occ - occAttributed);
             }
             Object.entries(occByCat).forEach(([cc, n]) => { categories[cc].occ += n; });
@@ -1180,15 +1210,15 @@ class SDIReportApp {
                             <div class="cat-kpi-card-header">${this.t('catHB') || this.t('catLB')}</div>
                             <div class="cat-kpi-card-body">
                                 <div class="cat-kpi-stat">
-                                    <div class="cat-kpi-val text-orange">${this.escapeHtml((stats.categories.HB ? stats.categories.HB.occ : 0) || (stats.categories.LB ? stats.categories.LB.occ : 0))}</div>
+                                    <div class="cat-kpi-val text-orange">${this.escapeHtml(stats.categories.HB ? stats.categories.HB.occ : 0)}</div>
                                     <div class="cat-kpi-lbl">${this.escapeHtml(isAr ? 'مشغولة' : 'Occupied')}</div>
                                 </div>
                                 <div class="cat-kpi-stat">
-                                    <div class="cat-kpi-val text-green">${this.escapeHtml((stats.categories.HB ? stats.categories.HB.emp : 0) || (stats.categories.LB ? stats.categories.LB.emp : 0))}</div>
+                                    <div class="cat-kpi-val text-green">${this.escapeHtml(stats.categories.HB ? stats.categories.HB.emp : 0)}</div>
                                     <div class="cat-kpi-lbl">${this.escapeHtml(isAr ? 'فارغة' : 'Empty')}</div>
                                 </div>
                                 <div class="cat-kpi-stat">
-                                    <div class="cat-kpi-val text-orange">${this.escapeHtml((stats.categories.HB && stats.categories.HB.cap > 0 ? stats.categories.HB.rate : (stats.categories.LB ? stats.categories.LB.rate : 0)))}%</div>
+                                    <div class="cat-kpi-val text-orange">${this.escapeHtml(stats.categories.HB ? stats.categories.HB.rate : 0)}%</div>
                                     <div class="cat-kpi-lbl">${this.escapeHtml(isAr ? 'نسبة الإشغال' : 'Occupancy Rate')}</div>
                                 </div>
                             </div>
@@ -6467,9 +6497,9 @@ class SDIReportApp {
     /* ================= تحميل كسول لمكتبات vendor عند أول استخدام فعلي ================= */
     ensureVendor(kind) {
         const libs = {
-            pdf: { src: 'vendor/pdf-shim.mjs?v=20261224f', type: 'module', ready: () => typeof window !== 'undefined' && !!window.pdfjsLib },
-            xlsx: { src: 'vendor/xlsx.full.min.js?v=20261224f', ready: () => typeof XLSX !== 'undefined' },
-            chart: { src: 'vendor/chart.umd.js?v=20261224f', ready: () => typeof Chart !== 'undefined' }
+            pdf: { src: 'vendor/pdf-shim.mjs?v=20261224g', type: 'module', ready: () => typeof window !== 'undefined' && !!window.pdfjsLib },
+            xlsx: { src: 'vendor/xlsx.full.min.js?v=20261224g', ready: () => typeof XLSX !== 'undefined' },
+            chart: { src: 'vendor/chart.umd.js?v=20261224g', ready: () => typeof Chart !== 'undefined' }
         };
         const lib = libs[kind];
         if (!lib) return Promise.reject(new Error(`Unknown vendor library: ${kind}`));
@@ -6860,7 +6890,7 @@ if (typeof document !== 'undefined') {
 
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
-        SDIReportApp, escapeHtmlValue, normalizeStudentId,
+        SDIReportApp, escapeHtmlValue, normalizeStudentId, allocateHeavyCapacity,
         checkUploadSignature, searchStudentSessions, SDI_MAX_UPLOAD_BYTES
     };
 }

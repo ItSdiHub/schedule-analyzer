@@ -52,4 +52,18 @@ const violations = SDIDayPlanParser.findDailyLimitViolations({
 assert.strictEqual(violations.length, 1, 'only the 3-session student is flagged');
 assert.strictEqual(violations[0].count, 3);
 
+// قاعدة السعة المشتركة: 24 إجمالية عبر مجموعتي الأيام (12 لكل مجموعة،
+// الجمعة إجازة بلا سعة). مزدوج عنده 5 باص في مجموعة واحدة: سعة الشاحنة
+// في تلك المجموعة 12-5=7، وإجمالاً HT=19 وHB=5 والمجموع 24 لا 48.
+const { allocateHeavyCapacity } = require('../js/app');
+let alloc = allocateHeavyCapacity(24, 8, 11, 5);
+assert.deepStrictEqual(alloc, { HT: { cap: 19, emp: 8 }, HB: { cap: 5, emp: 0 } });
+assert.strictEqual(alloc.HT.cap + alloc.HB.cap, 24, 'shared total capacity is 24');
+// باص فقط: سعته كالشاحنة تماماً 24 وفارغته تحت الباص
+alloc = allocateHeavyCapacity(24, 19, 0, 5);
+assert.deepStrictEqual(alloc, { HT: { cap: 0, emp: 0 }, HB: { cap: 24, emp: 19 } });
+// شاحنة فقط: لا خصم
+alloc = allocateHeavyCapacity(24, 9, 15, 0);
+assert.deepStrictEqual(alloc, { HT: { cap: 24, emp: 9 }, HB: { cap: 0, emp: 0 } });
+
 console.log('hbfm dual-category tests passed');
