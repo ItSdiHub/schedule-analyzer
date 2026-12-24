@@ -112,7 +112,7 @@ const SDIDayPlanParser = {
                 // توقيت الحصة
                 const rowTime = cluster.items.find(it => /^\d{2}:\d{2}$/.test(it.str.trim()));
                 // كود الدورة
-                const rowCourse = cluster.items.find(it => /^(LM[A-Z]{1,3}\d+[RD]|MC[A-Z]*\d*[RD]|HT[A-Z]*\d*[RD])/i.test(it.str.trim()));
+                const rowCourse = cluster.items.find(it => /^(LM[A-Z]{1,3}\d+[RD]|MC[A-Z]*\d*[RD]|HT[A-Z]*\d*[RD]|HB[A-Z]*\d*[RD]|LB[A-Z]*\d*[RD])/i.test(it.str.trim()));
                 // مكان التدريب: Y (Yard / ساحة) أو R (Road / شارع)
                 const rowLocation = cluster.items.find(it => /^[YR]$/i.test(it.str.trim()) && it.transform[5] > 480 && it.transform[5] < 540);
                 // رقم قيد / ملف الطالب
@@ -870,7 +870,7 @@ const SDIDayPlanParser = {
             const found = MC_TIME_SLOTS.find(t => t.id === slotNum);
             return found ? found.time : "";
         }
-        if (/^HT/i.test(courseCode) && typeof HT_TIME_SLOTS !== 'undefined') {
+        if (/^(HT|HB|LB)/i.test(courseCode) && typeof HT_TIME_SLOTS !== 'undefined') {
             const found = HT_TIME_SLOTS.find(t => t.id === slotNum);
             return found ? found.time : "";
         }
