@@ -206,6 +206,20 @@ async function testMainServer() {
         r = await req(port, 'GET', workerPath);
         assert.strictEqual(r.status, 200, `${workerPath} must be served, got ${r.status}`);
 
+        // أصول الواجهة تُقدَّم دون مصادقة حتى لا تظهر الصفحة نصًا عاريًا
+        // في متصفحات لا تعيد إرسال Basic Auth للموارد الفرعية، بينما
+        // الصفحة والبيانات تبقى محمية.
+        for (const p of ['/css/style.css', '/js/app.js', '/assets/sdi-logo.png', workerPath]) {
+            const anon = await fetch(`http://127.0.0.1:${port}${p}`);
+            assert.strictEqual(anon.status, 200, `${p} must be public, got ${anon.status}`);
+            await anon.arrayBuffer();
+        }
+        for (const p of ['/', '/index.html', '/api/state', '/data/app-state.json', '/.env']) {
+            const anon = await fetch(`http://127.0.0.1:${port}${p}`);
+            assert.strictEqual(anon.status, 401, `${p} must stay protected, got ${anon.status}`);
+            await anon.text();
+        }
+
         // --- 11) gzip + Cache-Control + ETag/304 ---
         raw = await rawReq(port, 'GET', '/js/app.js', { Authorization: AUTH, 'Accept-Encoding': 'gzip' });
         assert.strictEqual(raw.status, 200);
