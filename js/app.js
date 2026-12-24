@@ -1805,8 +1805,8 @@ class SDIReportApp {
                                 <span style="font-size: 10.5px; color:var(--text-muted); direction: ltr; font-weight: 600;">${this.escapeHtml(slotTimeStr)}</span>
                             </div>
                         </td>
-                        <td class="td-sat">${this.escapeHtml(satCell)}</td>
-                        <td class="td-sun">${this.escapeHtml(sunCell)}</td>
+                        <td class="td-sat">${satCell}</td>
+                        <td class="td-sun">${sunCell}</td>
                         <td class="td-action">${bothBtn}</td>
                     </tr>
                 `;
@@ -1943,10 +1943,10 @@ class SDIReportApp {
                 tableLayoutHtml = `
                     <div class="slots-dual-columns">
                         <div class="slots-col">
-                            ${this.escapeHtml(renderDaysTable(col1, inst.id, inst.category, inst))}
+                            ${renderDaysTable(col1, inst.id, inst.category, inst)}
                         </div>
                         <div class="slots-col">
-                            ${this.escapeHtml(renderDaysTable(col2, inst.id, inst.category, inst))}
+                            ${renderDaysTable(col2, inst.id, inst.category, inst)}
                         </div>
                     </div>
                 `;
@@ -2033,7 +2033,7 @@ class SDIReportApp {
                             </div>
                         </div>
                         <div>
-                            ${this.escapeHtml(renderDaysTable(visibleSlots, inst.id, inst.category, inst))}
+                            ${renderDaysTable(visibleSlots, inst.id, inst.category, inst)}
                         </div>
                     </div>
                 `;
@@ -2151,7 +2151,7 @@ class SDIReportApp {
                     </div>
                 </div>
                 ${prominentCodingCardHtml}
-                ${this.escapeHtml(periodFilterToolbar)}
+                ${periodFilterToolbar}
                 ${pillsHtml}
                 ${contentHtml}
             </div>
@@ -6424,9 +6424,9 @@ class SDIReportApp {
     /* ================= تحميل كسول لمكتبات vendor عند أول استخدام فعلي ================= */
     ensureVendor(kind) {
         const libs = {
-            pdf: { src: 'vendor/pdf-shim.mjs?v=20261224b', type: 'module', ready: () => typeof window !== 'undefined' && !!window.pdfjsLib },
-            xlsx: { src: 'vendor/xlsx.full.min.js?v=20261224b', ready: () => typeof XLSX !== 'undefined' },
-            chart: { src: 'vendor/chart.umd.js?v=20261224b', ready: () => typeof Chart !== 'undefined' }
+            pdf: { src: 'vendor/pdf-shim.mjs?v=20261224c', type: 'module', ready: () => typeof window !== 'undefined' && !!window.pdfjsLib },
+            xlsx: { src: 'vendor/xlsx.full.min.js?v=20261224c', ready: () => typeof XLSX !== 'undefined' },
+            chart: { src: 'vendor/chart.umd.js?v=20261224c', ready: () => typeof Chart !== 'undefined' }
         };
         const lib = libs[kind];
         if (!lib) return Promise.reject(new Error(`Unknown vendor library: ${kind}`));

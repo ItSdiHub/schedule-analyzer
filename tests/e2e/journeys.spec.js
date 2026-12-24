@@ -139,6 +139,20 @@ test('compact print builds the landscape free-slots report', async ({ page }) =>
 });
 
 
+test('interactive editor renders filter buttons and days table as real elements', async ({ page }) => {
+    await page.goto('/');
+    await waitForAppReady(page);
+    await page.locator('#tab-btn-interactive').click();
+    const view = page.locator('#view-interactive');
+    await expect(view.locator('.period-filter-btn')).toHaveCount(3);
+    await expect(view.locator('table.interactive-days-table').first()).toBeVisible();
+    await expect(view.locator('.slot-day-btn-interactive').first()).toBeVisible();
+    const text = await view.innerText();
+    expect(text).not.toContain('<div');
+    expect(text).not.toContain('<table');
+    expect(text).not.toContain('period-filter-btn');
+});
+
 test('users: admin creates a viewer, viewer is view-only, password change and logout work', async ({ page }) => {
     // Admin creates a viewer from the management modal
     await page.locator('#manage-users-btn').click();
