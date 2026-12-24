@@ -5,6 +5,22 @@ const { test, expect } = require('@playwright/test');
 
 test.describe.configure({ mode: 'serial' });
 
+const E2E_USER = process.env.E2E_APP_USERNAME || 'e2e';
+const E2E_PASSWORD = process.env.E2E_APP_PASSWORD || 'e2e-test-only-password';
+
+async function signIn(page, username = E2E_USER, password = E2E_PASSWORD) {
+    await page.goto('/');
+    await expect(page.locator('#login-form')).toBeVisible();
+    await page.locator('#login-username').fill(username);
+    await page.locator('#login-password').fill(password);
+    await page.locator('#login-submit').click();
+    await expect(page.locator('#tab-btn-comparison')).toBeVisible();
+}
+
+test.beforeEach(async ({ page }) => {
+    await signIn(page);
+});
+
 // Synthetic Availability report generated in-test: 11 dummy instructors,
 // one page each, in the same text shape js/pdfParser.js extracts from the
 // official report. Never use a real report here: it carries student data
@@ -97,8 +113,8 @@ test('two clients stay in sync over WebSocket', async ({ browser }) => {
     const ctxB = await browser.newContext();
     const a = await ctxA.newPage();
     const b = await ctxB.newPage();
-    await a.goto('/');
-    await b.goto('/');
+    await signIn(a);
+    await signIn(b);
     await expect(a.locator('#realtime-dot')).toBeVisible();
     const marker = 'E2E-SYNC-' + Date.now();
     await a.evaluate((m) => {
@@ -120,4 +136,38 @@ test('compact print builds the landscape free-slots report', async ({ page }) =>
         { timeout: 10000 }).toBe(true);
     // Old print button remains beside the compact one (owner decision).
     await expect(page.locator('[data-action="print-report"][data-print-type="report2"]').first()).toBeVisible();
+});
+
+
+test('users: admin creates a viewer, viewer is view-only, password change and logout work', async ({ page }) => {
+    // Admin creates a viewer from the management modal
+    await page.locator('#manage-users-btn').click();
+    await expect(page.locator('#users-modal')).toBeVisible();
+    await page.locator('#new-user-name').fill('e2e-viewer');
+    await page.locator('#new-user-password').fill('viewer-test-password');
+    await page.locator('#new-user-role').selectOption('viewer');
+    await page.locator('[data-action="user-create"]').click();
+    await expect(page.locator('#users-modal-body')).toContainText('e2e-viewer');
+    await page.locator('[data-action="close-users-modal"]').click();
+
+    // Change own password, then sign out and back in with the new one
+    await page.locator('#change-password-btn').click();
+    await page.locator('#pw-current').fill(E2E_PASSWORD);
+    await page.locator('#pw-new').fill('e2e-new-password');
+    await page.locator('#pw-confirm').fill('e2e-new-password');
+    await page.locator('[data-action="password-change-submit"]').click();
+    await expect(page.locator('#users-modal')).toBeHidden();
+    await page.locator('#logout-btn').click();
+    await expect(page.locator('#login-form')).toBeVisible();
+    await signIn(page, E2E_USER, 'e2e-new-password');
+
+    // Viewer signs in: upload controls hidden, no user management
+    await page.locator('#logout-btn').click();
+    await expect(page.locator('#login-form')).toBeVisible();
+    await signIn(page, 'e2e-viewer', 'viewer-test-password');
+    await expect(page.locator('#current-user-chip')).toContainText('e2e-viewer');
+    await expect(page.locator('[data-action="upload-availability"]').first()).toBeHidden();
+    await expect(page.locator('#manage-users-btn')).toBeHidden();
+    await page.locator('#logout-btn').click();
+    await expect(page.locator('#login-form')).toBeVisible();
 });

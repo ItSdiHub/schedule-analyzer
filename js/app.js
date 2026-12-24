@@ -246,6 +246,7 @@ class SDIReportApp {
         // بعد «مسح جميع البيانات وتصفير القاعدة» لا تعود البيانات الافتراضية عند إعادة التحميل
         this.dataWiped = localStorage.getItem('sdi_data_wiped') === '1';
         this.serverVersion = null;
+        this.currentUser = null;
         // طابور المزامنة: لا تُرسل مزامنة ثانية بنسخة قديمة قبل إقرار الأولى
         this.syncInFlight = false;
         this.pendingSync = null;
@@ -364,6 +365,7 @@ class SDIReportApp {
         try { this.refresh(); } catch (e) { console.error('refresh error:', e); }
         try { this.setupEventListeners(); } catch (e) { console.error('setupEventListeners error:', e); }
         try { this.initRealtimeConnection(); } catch (e) { console.warn('initRealtimeConnection note:', e); }
+        try { this.loadCurrentUser(); } catch (e) { console.warn('loadCurrentUser note:', e); }
         try { this.listenToStorageEvents(); } catch (e) { console.warn('listenToStorageEvents note:', e); }
         // إظهار فشل حفظ قاعدة البيانات بدل مروره صامتًا
         this._dbErrorShown = null;
@@ -698,6 +700,12 @@ class SDIReportApp {
     }
 
     syncStateWithServer(actionDescription) {
+        if (this.currentUser && this.currentUser.role === 'viewer') {
+            this.showToast(this.lang === 'ar'
+                ? '👁️ حسابك بصلاحية مشاهد: العرض والبحث والطباعة فقط، ولا يُحفظ أي تعديل.'
+                : '👁️ Your account is view-only: changes are not saved.');
+            return;
+        }
         if (this.instructors.length > 0) {
             this.dataWiped = false;
             localStorage.removeItem('sdi_data_wiped');
@@ -755,7 +763,7 @@ class SDIReportApp {
         } else {
             fetch('/api/state', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-SDI-Request': '1' },
                 body: JSON.stringify({ ...payload, clientId: this.clientId, action: actionDescription })
             }).then(async (res) => {
                 const body = await res.json().catch(() => ({}));
@@ -4751,7 +4759,7 @@ class SDIReportApp {
             try {
                 const res = await fetch('/api/reset', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'X-SDI-Request': '1' },
                     body: JSON.stringify({ type: 'wipe' })
                 });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -4794,7 +4802,7 @@ class SDIReportApp {
             try {
                 const res = await fetch('/api/reset', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'X-SDI-Request': '1' },
                     body: JSON.stringify({ type: 'default' })
                 });
                 const result = await res.json().catch(() => ({}));
@@ -4842,7 +4850,7 @@ class SDIReportApp {
         try {
             const res = await fetch('/api/reset', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-SDI-Request': '1' },
                 body: JSON.stringify({ type: 'slots' })
             });
             const result = await res.json().catch(() => ({}));
@@ -6013,6 +6021,220 @@ class SDIReportApp {
         }, 3200);
     }
 
+
+    /* ================= 👥 المستخدم الحالي والصلاحيات ================= */
+    roleLabel(role) {
+        const labels = {
+            ar: { admin: 'مدير', editor: 'محرر', viewer: 'مشاهد' },
+            en: { admin: 'Admin', editor: 'Editor', viewer: 'Viewer' }
+        };
+        return (labels[this.lang] || labels.ar)[role] || role;
+    }
+
+    async loadCurrentUser() {
+        try {
+            const res = await fetch('/api/auth/me');
+            if (res.status === 401) { window.location.replace('/login'); return; }
+            if (!res.ok) return;
+            const data = await res.json();
+            this.currentUser = data.user;
+            document.body.classList.toggle('role-viewer', data.user.role === 'viewer');
+            document.body.classList.toggle('role-editor', data.user.role === 'editor');
+            document.body.classList.toggle('role-admin', data.user.role === 'admin');
+            const chip = document.getElementById('current-user-chip');
+            if (chip) {
+                chip.textContent = `👤 ${data.user.username} · ${this.roleLabel(data.user.role)}`;
+                chip.style.display = '';
+            }
+            const show = (id, on) => {
+                const el = document.getElementById(id);
+                if (el) el.style.display = on ? '' : 'none';
+            };
+            show('manage-users-btn', data.user.role === 'admin');
+            show('change-password-btn', true);
+            show('logout-btn', true);
+            const setText = (id, ar, en) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = this.lang === 'ar' ? ar : en;
+            };
+            setText('manage-users-text', 'المستخدمون', 'Users');
+            setText('change-password-text', 'كلمة المرور', 'Password');
+            setText('logout-text', 'خروج', 'Sign out');
+        } catch (e) { /* الخادم غير متاح: شارة الاتصال تُظهر ذلك */ }
+    }
+
+    async logout() {
+        try {
+            await fetch('/api/auth/logout', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-SDI-Request': '1' },
+                body: '{}'
+            });
+        } catch (e) { /* أكمل الخروج محليًا */ }
+        window.location.replace('/login');
+    }
+
+    closeUsersModal() {
+        const m = document.getElementById('users-modal');
+        if (m) m.style.display = 'none';
+    }
+
+    openChangePasswordModal() {
+        const isAr = this.lang === 'ar';
+        document.getElementById('users-modal-title').textContent =
+            isAr ? '🔑 تغيير كلمة المرور' : '🔑 Change password';
+        document.getElementById('users-modal-body').innerHTML = `
+            <div class="users-form-grid" style="grid-template-columns:1fr;">
+                <label>${isAr ? 'كلمة المرور الحالية' : 'Current password'}
+                    <input type="password" id="pw-current" class="form-control" autocomplete="current-password"></label>
+                <label>${isAr ? 'كلمة المرور الجديدة (8 أحرف على الأقل)' : 'New password (at least 8 characters)'}
+                    <input type="password" id="pw-new" class="form-control" autocomplete="new-password"></label>
+                <label>${isAr ? 'تأكيد كلمة المرور الجديدة' : 'Confirm new password'}
+                    <input type="password" id="pw-confirm" class="form-control" autocomplete="new-password"></label>
+            </div>
+            <p style="font-size:13px;color:#64748b;">${isAr
+                ? 'بعد التغيير تُلغى جلساتك على الأجهزة الأخرى وتبقى جلستك هنا.'
+                : 'Other sessions are revoked; this session stays signed in.'}</p>
+            <button class="btn btn-primary" data-action="password-change-submit">${isAr ? 'حفظ كلمة المرور' : 'Save password'}</button>`;
+        document.getElementById('users-modal').style.display = 'flex';
+    }
+
+    async submitChangePassword() {
+        const isAr = this.lang === 'ar';
+        const current = document.getElementById('pw-current')?.value || '';
+        const next = document.getElementById('pw-new')?.value || '';
+        const confirm = document.getElementById('pw-confirm')?.value || '';
+        if (next.length < 8) {
+            this.showToast(isAr ? '⚠️ كلمة المرور الجديدة 8 أحرف على الأقل.' : '⚠️ New password must be at least 8 characters.');
+            return;
+        }
+        if (next !== confirm) {
+            this.showToast(isAr ? '⚠️ تأكيد كلمة المرور غير مطابق.' : '⚠️ Password confirmation does not match.');
+            return;
+        }
+        const res = await fetch('/api/auth/change-password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-SDI-Request': '1' },
+            body: JSON.stringify({ currentPassword: current, newPassword: next })
+        });
+        if (res.ok) {
+            this.closeUsersModal();
+            this.showToast(isAr ? '✅ تم تغيير كلمة المرور.' : '✅ Password changed.');
+        } else {
+            this.showToast(isAr ? '⚠️ كلمة المرور الحالية غير صحيحة.' : '⚠️ Current password is incorrect.');
+        }
+    }
+
+    async openUsersModal() {
+        const isAr = this.lang === 'ar';
+        document.getElementById('users-modal-title').textContent =
+            isAr ? '👥 إدارة المستخدمين والصلاحيات' : '👥 Users & permissions';
+        const body = document.getElementById('users-modal-body');
+        body.innerHTML = `<p>${isAr ? 'جارٍ التحميل…' : 'Loading…'}</p>`;
+        document.getElementById('users-modal').style.display = 'flex';
+        const res = await fetch('/api/users');
+        if (!res.ok) {
+            body.innerHTML = `<p>${isAr ? '⚠️ تعذر تحميل المستخدمين.' : '⚠️ Could not load users.'}</p>`;
+            return;
+        }
+        const { users } = await res.json();
+        const roleOptions = selected => ['admin', 'editor', 'viewer']
+            .map(r => `<option value="${r}" ${r === selected ? 'selected' : ''}>${this.roleLabel(r)}</option>`)
+            .join('');
+        const rows = users.map(u => `
+            <tr>
+                <td><strong>${this.escapeHtml(u.username)}</strong>${u.disabled ? ` <span class="badge-three-plus">${isAr ? 'معطّل' : 'Disabled'}</span>` : ''}</td>
+                <td><select class="form-control" id="role-${this.escapeHtml(u.username)}">${roleOptions(u.role)}</select></td>
+                <td><input type="password" class="form-control" id="pw-${this.escapeHtml(u.username)}"
+                    placeholder="${isAr ? 'كلمة مرور جديدة (اختياري)' : 'New password (optional)'}" autocomplete="new-password"></td>
+                <td style="white-space:nowrap;">
+                    <button class="btn btn-primary btn-sm" data-action="user-save" data-username="${this.escapeHtml(u.username)}">${isAr ? 'حفظ' : 'Save'}</button>
+                    <button class="btn btn-outline btn-sm" data-action="user-toggle-disabled"
+                        data-username="${this.escapeHtml(u.username)}" data-disabled="${u.disabled ? '0' : '1'}">
+                        ${u.disabled ? (isAr ? 'تفعيل' : 'Enable') : (isAr ? 'تعطيل' : 'Disable')}</button>
+                </td>
+            </tr>`).join('');
+        body.innerHTML = `
+            <div style="overflow-x:auto;"><table class="users-table">
+                <thead><tr>
+                    <th>${isAr ? 'اسم المستخدم' : 'Username'}</th>
+                    <th>${isAr ? 'الصلاحية' : 'Role'}</th>
+                    <th>${isAr ? 'إعادة تعيين كلمة المرور' : 'Reset password'}</th>
+                    <th></th>
+                </tr></thead><tbody>${rows}</tbody>
+            </table></div>
+            <h4 style="margin:18px 0 0;">${isAr ? 'إضافة مستخدم' : 'Add user'}</h4>
+            <div class="users-form-grid">
+                <label>${isAr ? 'اسم المستخدم' : 'Username'}
+                    <input id="new-user-name" class="form-control" autocapitalize="none" spellcheck="false"
+                        placeholder="editor1"></label>
+                <label>${isAr ? 'كلمة المرور (8+)' : 'Password (8+)'}
+                    <input id="new-user-password" type="password" class="form-control" autocomplete="new-password"></label>
+                <label>${isAr ? 'الصلاحية' : 'Role'}
+                    <select id="new-user-role" class="form-control">${roleOptions('viewer')}</select></label>
+                <button class="btn btn-success" data-action="user-create">${isAr ? 'إضافة' : 'Add'}</button>
+            </div>
+            <p style="font-size:13px;color:#64748b;">${isAr
+                ? 'المدير: كل شيء + إدارة المستخدمين والمسح الكلي. المحرر: رفع وتعديل وطباعة دون مسح كلي. المشاهد: عرض وبحث وطباعة فقط. تغيير كلمة المرور أو الصلاحية أو التعطيل يلغي جلسات المستخدم فورًا.'
+                : 'Admin: everything incl. user management and full wipe. Editor: upload/edit/print, no full wipe. Viewer: view/search/print only. Password, role, or disable changes revoke sessions immediately.'}</p>`;
+    }
+
+    async createUserFromModal() {
+        const isAr = this.lang === 'ar';
+        const res = await fetch('/api/users', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-SDI-Request': '1' },
+            body: JSON.stringify({
+                username: document.getElementById('new-user-name')?.value.trim(),
+                password: document.getElementById('new-user-password')?.value,
+                role: document.getElementById('new-user-role')?.value
+            })
+        });
+        if (res.ok) {
+            this.showToast(isAr ? '✅ أُضيف المستخدم.' : '✅ User added.');
+            this.openUsersModal();
+        } else {
+            const data = await res.json().catch(() => ({}));
+            this.showToast(`⚠️ ${data.detail || (isAr ? 'تعذرت الإضافة.' : 'Could not add user.')}`);
+        }
+    }
+
+    async saveUserFromModal(username) {
+        const isAr = this.lang === 'ar';
+        const payload = { role: document.getElementById(`role-${username}`)?.value };
+        const pw = document.getElementById(`pw-${username}`)?.value;
+        if (pw) payload.password = pw;
+        const res = await fetch(`/api/users/${encodeURIComponent(username)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-SDI-Request': '1' },
+            body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+            this.showToast(isAr ? '✅ حُفظ المستخدم.' : '✅ User saved.');
+            this.openUsersModal();
+            this.loadCurrentUser();
+        } else {
+            const data = await res.json().catch(() => ({}));
+            this.showToast(`⚠️ ${data.detail || (isAr ? 'تعذر الحفظ.' : 'Could not save.')}`);
+        }
+    }
+
+    async toggleUserDisabled(username, disabled) {
+        const isAr = this.lang === 'ar';
+        const res = await fetch(`/api/users/${encodeURIComponent(username)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-SDI-Request': '1' },
+            body: JSON.stringify({ disabled })
+        });
+        if (res.ok) {
+            this.showToast(isAr ? '✅ تم التحديث.' : '✅ Updated.');
+            this.openUsersModal();
+        } else {
+            const data = await res.json().catch(() => ({}));
+            this.showToast(`⚠️ ${data.detail || (isAr ? 'تعذر التحديث.' : 'Could not update.')}`);
+        }
+    }
+
     /* ================= تفويض أحداث موحد (بدل onclick/on* المضمّنة، لعمل CSP صارمة) ================= */
     setupDelegatedEvents() {
         document.addEventListener('click', (e) => {
@@ -6031,6 +6253,14 @@ class SDIReportApp {
                 case 'upload-dayplan': document.getElementById('dayplan-file-input')?.click(); break;
                 case 'upload-free-slots': document.getElementById('free-slots-file-input')?.click(); break;
                 case 'toggle-language': this.toggleLanguage(); break;
+                case 'logout': this.logout(); break;
+                case 'manage-users': this.openUsersModal(); break;
+                case 'change-password': this.openChangePasswordModal(); break;
+                case 'close-users-modal': this.closeUsersModal(); break;
+                case 'user-create': this.createUserFromModal(); break;
+                case 'user-save': this.saveUserFromModal(el.dataset.username); break;
+                case 'user-toggle-disabled': this.toggleUserDisabled(el.dataset.username, el.dataset.disabled === '1'); break;
+                case 'password-change-submit': this.submitChangePassword(); break;
                 case 'toggle-theme': this.toggleTheme(); break;
                 case 'switch-tab': this.switchTab(el.dataset.tabTarget); break;
                 case 'export-excel': this.exportExcel(); break;

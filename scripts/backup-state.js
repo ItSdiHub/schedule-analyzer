@@ -5,8 +5,8 @@
  * Source (first one configured wins), secrets from environment only:
  *   DATABASE_URL                      read app_state (+ report_imports /
  *                                     report_records) directly from Neon
- *   BACKUP_API_URL + APP_USERNAME     GET <BACKUP_API_URL>/api/state with
- *     + APP_PASSWORD                  Basic Auth (state only, no records)
+ *   BACKUP_API_URL + APP_USERNAME     sign in via /api/auth/login, then
+ *     + APP_PASSWORD                  GET /api/state (state only, no records)
  *   BACKUP_STATE_FILE                 local JSON state file (e.g. a copy of
  *                                     data/app-state.json)
  *
@@ -50,13 +50,18 @@ async function readFromDatabase(connectionString) {
 }
 
 async function readFromApi(baseUrl, username, password) {
-    const url = baseUrl.replace(/\/+$/, '') + '/api/state';
-    const headers = {};
-    if (username || password) {
-        headers.Authorization = 'Basic ' +
-            Buffer.from(`${username || ''}:${password || ''}`).toString('base64');
+    const base = baseUrl.replace(/\/+$/, '');
+    const login = await fetch(base + '/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-SDI-Request': '1' },
+        body: JSON.stringify({ username: username || '', password: password || '' })
+    });
+    if (!login.ok) {
+        throw new Error(`POST /api/auth/login failed with HTTP ${login.status}.`);
     }
-    const res = await fetch(url, { headers });
+    await login.text();
+    const cookie = (login.headers.get('set-cookie') || '').split(';')[0];
+    const res = await fetch(base + '/api/state', { headers: { Cookie: cookie } });
     if (!res.ok) {
         throw new Error(`GET /api/state failed with HTTP ${res.status}.`);
     }

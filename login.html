@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تسجيل الدخول - نظام تقارير الحصص الرسمية (SDI)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css?v=2.5">
+</head>
+<body>
+    <main class="login-wrap">
+        <form id="login-form" class="login-card" autocomplete="on">
+            <img src="assets/sdi-logo.png" alt="SDI Logo" width="144" height="48">
+            <h1 id="login-title">تسجيل الدخول</h1>
+            <p id="login-sub">نظام تحليل وتقارير الحصص الرسمية — معهد الشارقة للسياقة</p>
+            <label id="login-user-label" for="login-username">اسم المستخدم</label>
+            <input id="login-username" name="username" type="text" autocomplete="username"
+                   required autocapitalize="none" spellcheck="false">
+            <label id="login-pass-label" for="login-password">كلمة المرور</label>
+            <input id="login-password" name="password" type="password"
+                   autocomplete="current-password" required>
+            <p id="login-error" class="login-error" role="alert" style="display:none"></p>
+            <button id="login-submit" type="submit" class="btn btn-primary">دخول</button>
+            <button id="login-lang" type="button" class="btn btn-outline">🌐 English</button>
+        </form>
+    </main>
+    <script src="js/login.js"></script>
+</body>
+</html>

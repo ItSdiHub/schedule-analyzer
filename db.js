@@ -136,6 +136,22 @@ async function connectOnce(connectionString) {
             );
             CREATE INDEX IF NOT EXISTS report_records_lookup
                 ON report_records (instructor_id, report_date, slot);
+            CREATE TABLE IF NOT EXISTS app_users (
+                username TEXT PRIMARY KEY,
+                password_hash TEXT NOT NULL,
+                role TEXT NOT NULL CHECK (role IN ('admin', 'editor', 'viewer')),
+                disabled BOOLEAN NOT NULL DEFAULT false,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            );
+            CREATE TABLE IF NOT EXISTS app_sessions (
+                token_hash TEXT PRIMARY KEY,
+                username TEXT NOT NULL REFERENCES app_users(username) ON DELETE CASCADE,
+                expires_at TIMESTAMPTZ NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            );
+            CREATE INDEX IF NOT EXISTS app_sessions_username
+                ON app_sessions (username);
         `);
         const result = await candidate.query('SELECT state FROM app_state WHERE id = 1');
         return { pool: candidate, state: result.rows[0]?.state || null };
@@ -522,8 +538,15 @@ function databaseStatus() {
     };
 }
 
+// استعلام عام لوحدة المصادقة (auth.js) عبر نفس الـpool؛ يرمي عند انقطاع
+// القاعدة حتى يرد الخادم 503 بدل قبول دخول بلا تحقق.
+async function query(text, params) {
+    if (!pool || !enabled) throw new Error('database-not-connected');
+    return pool.query(text, params);
+}
+
 module.exports = {
-    initDatabase, queueSaveState, clearDatabase, databaseStatus,
+    initDatabase, queueSaveState, clearDatabase, databaseStatus, query,
     setReconnectHandler, flushSaveQueue, closeDatabase,
     // للاختبارات فقط: حقن pool وهمي وفحص منطق السجلات دون قاعدة حقيقية
     _internals: {

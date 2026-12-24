@@ -27,7 +27,7 @@ The app works without a database using `data/app-state.json`. To enable Neon:
 1. Create a Neon project (Frankfurt / `aws-eu-central-1` was selected for this deployment).
 2. Copy `.env.example` to `.env` on the device running `server.js`.
 3. Put the Neon connection string in `DATABASE_URL` inside `.env` only. Do not commit it or send it in chat.
-4. Set `APP_USERNAME` and `APP_PASSWORD` before publishing the app through Cloudflare Tunnel.
+4. Set `APP_USERNAME` and `APP_PASSWORD`: they seed the first admin account on first start.
 5. Run:
 
 ```bash
@@ -41,6 +41,8 @@ On startup the server creates these tables if needed:
 - `state_history` — state snapshots on upload/wipe/reset or material change (latest 50).
 - `report_imports` — imported Day Plan / Free Slots report metadata.
 - `report_records` — normalized instructor/date/slot/student records.
+- `app_users` / `app_sessions` — sign-in accounts (scrypt-hashed passwords)
+  and sessions (hashed tokens). The full-wipe button never deletes users.
 
 If Neon is unavailable at startup the server retries with backoff, then runs
 degraded (visible in the log and `GET /healthz` returns 503) and keeps
@@ -168,3 +170,29 @@ and is **not** done here — it needs an explicit decision by the owner:
 Risks: broken commit hashes/PR references, lost work in stale clones,
 and deployment auto-triggers firing on the force-push. Schedule it
 deliberately, not as a drive-by.
+
+## Users and permissions
+
+Sign-in is a username/password form (`/login`) with an HttpOnly session
+cookie (12 hours), replacing the old Basic Auth prompt. Roles:
+
+- **Admin** — everything, including user management and the full wipe.
+- **Editor** — upload, edit, and print; no user management, no full wipe.
+- **Viewer** — view, search, and print only; saves are rejected server-side.
+
+On first start with no users, an admin is seeded from
+`APP_USERNAME`/`APP_PASSWORD` in the hosting environment, so existing
+deployments keep the same credentials. After that, change the password and
+manage accounts inside the app (👥 Users / 🔑 Password in the header);
+seeding never overwrites later changes. Changing a password, role, or
+disabling an account revokes that user's sessions immediately.
+
+**Forgot the admin password?** Set `APP_ADMIN_RECOVERY_PASSWORD` in the
+hosting environment and restart: the admin (`APP_USERNAME`) password is
+reset to it and the account re-enabled. Sign in, then **remove the variable**
+so later restarts do not reset it again.
+
+Without `DATABASE_URL` (local run), accounts live in `app-users.json` next
+to the state file instead of Neon. Without `APP_PASSWORD` locally the app
+runs open with a development admin and a startup warning; production
+refuses to start (fail-closed).
