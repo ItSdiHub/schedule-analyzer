@@ -42,7 +42,7 @@
     /* النصوص والحدود */
     --text-main: #0c1e42;
     --text-secondary: #33476b;
-    --text-muted: #64748b;
+    --text-muted: #4b5d75;
     --border-color: #cbd5e1;
     --border-light: #e2e8f0;
 
@@ -2793,3 +2793,192 @@ body.dark-theme tr.student-row-three-plus { background: #3b0d0d; }
 body.role-viewer [data-action="upload-availability"],
 body.role-viewer [data-action="upload-dayplan"],
 body.role-viewer [data-action="upload-free-slots"] { display: none !important; }
+
+/* ================= إصلاح تباين الألوان WCAG AA (2026-12-24) =================
+   قيس فعليًا في متصفح: نص عادي ≥4.5:1 وكبير ≥3:1، فاتح وداكن. */
+:root {
+    --text-accent: #09296b;
+    --text-sky: #0369a1;
+    --text-orange-accent: #c2410c;
+    --text-danger: #b91c1c;
+    --text-success: #166534;
+    --text-purple: #7e22ce;
+    --text-pink: #9d174d;
+}
+body.dark-theme {
+    --text-accent: #93c5fd;
+    --text-sky: #7dd3fc;
+    --text-orange-accent: #fdba74;
+    --text-danger: #fca5a5;
+    --text-success: #86efac;
+    --text-purple: #c4b5fd;
+    --text-pink: #f9a8d4;
+    --text-muted: #b6c4d8;
+}
+
+/* أزرار الشريط العلوي الجديدة (👥/🔑/خروج) على الخلفية الكحلية:
+   كانت 1.46:1 لأن btn-outline نصها داكن على كحلي. */
+.top-navbar .btn-outline {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.55);
+    color: #ffffff;
+}
+.top-navbar .btn-outline:hover,
+.top-navbar .btn-outline:focus-visible {
+    background: rgba(255, 255, 255, 0.28);
+    border-color: #ffffff;
+    color: #ffffff;
+}
+.top-navbar .user-chip {
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.55);
+    background: rgba(255, 255, 255, 0.12);
+}
+/* شارة الاتصال المباشر على الكحلي: كانت 1.53:1 */
+.top-navbar .realtime-status-pill {
+    background: rgba(6, 78, 59, 0.85);
+    border-color: #34d399;
+    color: #a7f3d0;
+}
+.top-navbar .realtime-status-pill.offline {
+    background: rgba(127, 29, 29, 0.9);
+    border-color: #f87171;
+    color: #fecaca;
+}
+.top-navbar .realtime-status-pill.syncing {
+    background: rgba(30, 58, 138, 0.9);
+    border-color: #60a5fa;
+    color: #bfdbfe;
+}
+
+/* شارات أسماء الملفات: أنماط مضمّنة فاتحة على خلفية فاتحة (1.06–1.17:1) */
+#active-dayplan-name {
+    background: #ffedd5 !important;
+    border: 1px solid #9a3412 !important;
+    color: #9a3412 !important;
+}
+#active-free-slots-name {
+    background: #ccfbf1 !important;
+    border: 1px solid #115e59 !important;
+    color: #115e59 !important;
+}
+body.dark-theme #active-dayplan-name {
+    background: #431407 !important;
+    border-color: #fb923c !important;
+    color: #fed7aa !important;
+}
+body.dark-theme #active-free-slots-name {
+    background: #042f2e !important;
+    border-color: #2dd4bf !important;
+    color: #99f6e4 !important;
+}
+body.dark-theme .file-status-label { color: #e5e7eb; }
+
+/* placeholders: كانت رمادية باهتة خصوصًا في الداكن (2.25:1) */
+input::placeholder, textarea::placeholder {
+    color: #5b6b82;
+    opacity: 1;
+}
+body.dark-theme input::placeholder,
+body.dark-theme textarea::placeholder {
+    color: #a8b8cc;
+    opacity: 1;
+}
+
+/* شارات الحالة الخالية/المفقودة */
+.badge-free { color: #4b5d75; border-color: #94a3b8; }
+.badge-missing { color: #334155; }
+body.dark-theme .badge-free { color: #cbd5e1; border-color: #64748b; }
+body.dark-theme .badge-missing {
+    background: #1e293b; color: #e2e8f0; border-color: #475569;
+}
+
+/* زر outline في الداكن على أسطح فاتحة مضمّنة سابقًا */
+body.dark-theme .btn-outline { color: #e5e7eb; border-color: #475569; }
+body.dark-theme .btn-outline:hover {
+    background: #1e293b; color: #ffffff; border-color: #93c5fd;
+}
+body.dark-theme .period-filter-btn { color: #e5e7eb; }
+body.dark-theme .period-filter-btn.active { color: #ffffff; }
+
+/* الوضع الداكن: صفحة التقرير تصبح سطحًا داكنًا بنص فاتح بدل أبيض
+   تختلط فيه بطاقات var(--bg-surface) الداكنة بنص داكن (1.00:1).
+   الطباعة تعيد الأبيض في @media print أدناه. */
+body.dark-theme .page {
+    background: var(--bg-surface) !important;
+    color: var(--text-main) !important;
+}
+body.dark-theme .page .text-blue,
+body.dark-theme .page .text-navy { color: #93c5fd; }
+body.dark-theme .section-title,
+body.dark-theme .inst-card-title { color: var(--text-main); }
+body.dark-theme .comparison-table td { color: var(--text-main); }
+body.dark-theme .comparison-table tr:hover { background: rgba(147, 197, 253, 0.08); }
+body.dark-theme .comparison-table tr.row-extra-manual { background: rgba(251, 191, 36, 0.14); }
+body.dark-theme .comparison-kpi-label { color: #cbd5e1; }
+body.dark-theme .comparison-kpi-card { background: var(--bg-card); }
+body.dark-theme .kpi-stat-title,
+body.dark-theme .cat-kpi-lbl { color: #cbd5e1; }
+body.dark-theme .kpi-stat-sub,
+body.dark-theme .inst-card-meta,
+body.dark-theme .file-sub { color: #b6c4d8; }
+body.dark-theme .slot-student-mini { color: #cbd5e1; }
+body.dark-theme .th-action { color: #cbd5e1 !important; }
+body.dark-theme .warnings-panel { color: #fef3c7; }
+body.dark-theme .warnings-panel p { color: #fcd34d !important; }
+body.dark-theme .login-error { color: #fca5a5 !important; }
+body.dark-theme .users-table th,
+body.dark-theme .users-table td { color: var(--text-main); }
+body.dark-theme select,
+body.dark-theme .filter-select {
+    background: var(--bg-input);
+    color: var(--text-main);
+}
+body.dark-theme .form-control { color: var(--text-main); }
+
+
+/* بطاقات/عناوين صلبة الخلفية في الداكن */
+.interactive-days-table thead th.th-sun { color: #065f46; }
+body.dark-theme .kpi-stat-card,
+body.dark-theme .cat-kpi-card,
+body.dark-theme .inst-card,
+body.dark-theme .instructor-slots-card,
+body.dark-theme .instructor-card {
+    background: var(--bg-card) !important;
+    border-color: var(--border-color) !important;
+    color: var(--text-main);
+}
+body.dark-theme .page h1,
+body.dark-theme .page h2,
+body.dark-theme .page h3,
+body.dark-theme .page h4 { color: var(--text-main); }
+body.dark-theme .page .header-main-title,
+body.dark-theme .page .header-sub-title { color: #ffffff; }
+body.dark-theme table td { color: inherit; }
+body.dark-theme .coding-table td { color: var(--text-main); }
+body.dark-theme .warnings-list strong { color: #fca5a5 !important; }
+body.dark-theme .student-search-card p { color: #b6c4d8 !important; }
+body.dark-theme .cat-kpi-card-body { background: var(--bg-card); }
+body.dark-theme .cat-kpi-lbl { color: #cbd5e1; }
+body.dark-theme .page h2,
+body.dark-theme .page h3,
+body.dark-theme h2,
+body.dark-theme h3 { color: var(--text-main) !important; }
+body.dark-theme .header-main-title { color: #ffffff !important; }
+body.dark-theme .connector-text { color: #fdba74; }
+.page-footer { color: var(--text-muted); }
+.comparison-kpi-icon { color: var(--text-main) !important; }
+body.dark-theme .comparison-kpi-icon { background: var(--bg-muted) !important; }
+body.dark-theme .tab-btn:hover { color: #93c5fd; }
+body.dark-theme .btn-outline:hover { color: #ffffff; }
+button:disabled, .btn:disabled, input:disabled, select:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+@media print {
+    body.dark-theme .page {
+        background: #ffffff !important;
+        color: #0f172a !important;
+    }
+}

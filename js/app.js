@@ -1052,8 +1052,8 @@ class SDIReportApp {
                     </div>
 
                     <!-- شريط توزيع الكادر التدريبي والمساعدين والمشرفين (Staff & Flexible KPI Bar) -->
-                    <div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 16px; margin: 16px 0 20px 0; flex-wrap:wrap; gap:10px;">
-                        <div style="font-size:12px; color:#334155; font-weight:600;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-muted); border:1px solid var(--border-color); border-radius:8px; padding:10px 16px; margin: 16px 0 20px 0; flex-wrap:wrap; gap:10px;">
+                        <div style="font-size:12px; color:var(--text-secondary); font-weight:600;">
                             👥 <strong>${this.escapeHtml(isAr ? 'الكادر التدريبي المعتمد:' : 'Training Staff:')}</strong> ${this.escapeHtml(this.instructors.length)} ${this.escapeHtml(isAr ? 'إجمالي' : 'Total')} | 👨 ${this.escapeHtml(stats.maleCount || 0)} ${this.escapeHtml(isAr ? 'مدربين' : 'Instructors')} | 👩 ${this.escapeHtml(stats.femaleCount || 0)} ${this.escapeHtml(isAr ? 'مدربات' : 'Female Instructors')}
                         </div>
                         <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -1061,7 +1061,7 @@ class SDIReportApp {
                             <div style="font-size:12px; color:#065f46; background:#d1fae5; border:1px solid #a7f3d0; padding:4px 10px; border-radius:6px; font-weight:700;">
                                 🤝 <strong>${isAr ? 'مساعد مدرب:' : 'Assistant:'}</strong> ${stats.assistantCount} | ${isAr ? 'جدول مرن (الحصص المسجلة فقط)' : 'Flexible (Recorded only)'}
                             </div>` : ''}
-                            <div style="font-size:12px; color:#b45309; background:#fef3c7; border:1px solid #fde68a; padding:4px 10px; border-radius:6px; font-weight:700;">
+                            <div style="font-size:12px; color:#92400e; background:#fef3c7; border:1px solid #fde68a; padding:4px 10px; border-radius:6px; font-weight:700;">
                                 👔 <strong>${this.escapeHtml(isAr ? 'المشرفون:' : 'Supervisors:')}</strong> ${this.escapeHtml(stats.supervisorCount || 0)} ${this.escapeHtml(isAr ? 'مشرف' : 'Supervisors')} | ${this.escapeHtml(isAr ? 'جدول مرن (صفر فارغة)' : 'Flexible (0 empty)')}
                             </div>
                         </div>
@@ -1194,7 +1194,7 @@ class SDIReportApp {
         if (stats.instructorStats.length === 0) {
             html += `
                 <tr>
-                    <td colspan="6" style="text-align: center; padding: 30px 15px; color: #64748b; font-size: 13.5px;">
+                    <td colspan="6" style="text-align: center; padding: 30px 15px; color:var(--text-muted); font-size: 13.5px;">
                         ${this.escapeHtml(isAr 
                             ? '✨ تم تصفير البيانات بنجاح (0 مدربين) - يرجى رفع ملف التدريب أو تسجيل مدرب جديد من التبويب الرابع.' 
                             : '✨ Data zeroed out successfully (0 instructors) - Please upload a schedule file or register an instructor.')}
@@ -1211,7 +1211,7 @@ class SDIReportApp {
                 if (inst.isAssistant) {
                     shiftCodeBadge = `<span style="font-size: 10px; background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; padding: 2px 6px; border-radius: 4px; ${isAr ? 'margin-right: 6px;' : 'margin-left: 6px;'} font-weight: 800;">🤝 ${this.escapeHtml(isAr ? 'مساعد مدرب (مرن)' : 'Assistant')}</span>`;
                 } else if (inst.isSupervisor) {
-                    shiftCodeBadge = `<span style="font-size: 10px; background: #fef3c7; color: #b45309; border: 1px solid #fde68a; padding: 2px 6px; border-radius: 4px; ${isAr ? 'margin-right: 6px;' : 'margin-left: 6px;'} font-weight: 800;">👔 ${this.escapeHtml(isAr ? 'مشرف (مرن)' : 'Supervisor')}</span>`;
+                    shiftCodeBadge = `<span style="font-size: 10px; background: #fef3c7; color:#92400e; border: 1px solid #fde68a; padding: 2px 6px; border-radius: 4px; ${isAr ? 'margin-right: 6px;' : 'margin-left: 6px;'} font-weight: 800;">👔 ${this.escapeHtml(isAr ? 'مشرف (مرن)' : 'Supervisor')}</span>`;
                 } else {
                     shiftCodeBadge = `<span style="font-size: 10px; background: #eff3fa; color: #09296b; padding: 2px 6px; border-radius: 4px; ${isAr ? 'margin-right: 6px;' : 'margin-left: 6px;'} font-weight: 800;">${this.escapeHtml(inst.shiftCode)}</span>`;
                 }
@@ -1224,8 +1224,8 @@ class SDIReportApp {
                         </td>
                         <td>${this.escapeHtml(catText)}</td>
                         <td>${this.escapeHtml(inst.cap)}</td>
-                        <td style="font-weight: 700; color: #c2410c;">${this.escapeHtml(inst.occ)}</td>
-                        <td style="font-weight: 700; color: #15803d;">${this.escapeHtml(inst.emp)}</td>
+                        <td style="font-weight: 700; color:var(--text-orange-accent);">${this.escapeHtml(inst.occ)}</td>
+                        <td style="font-weight: 700; color:var(--text-success);">${this.escapeHtml(inst.emp)}</td>
                         <td>
                             <div class="progress-cell-wrapper">
                                 <span style="font-weight: 800; min-width: 45px; ${isAr ? 'text-align: left;' : 'text-align: right;'}">${this.escapeHtml(inst.rate)}%</span>
@@ -1271,7 +1271,7 @@ class SDIReportApp {
                     <div class="page-content" style="text-align: center; padding: 80px 20px;">
                         <div style="font-size: 48px; margin-bottom: 14px;">🗓️</div>
                         <h2 style="color: #0c1e42; margin-bottom: 8px; font-size: 18px;">${this.t('r2EmptyStateTitle')}</h2>
-                        <p style="color: #64748b; font-size: 13.5px; max-width: 450px; margin: 0 auto 20px auto; line-height: 1.6;">
+                        <p style="color:var(--text-muted); font-size: 13.5px; max-width: 450px; margin: 0 auto 20px auto; line-height: 1.6;">
                             ${this.t('r2EmptyStateDesc')}
                         </p>
                         <button class="btn btn-primary" data-action="upload-availability">
@@ -1336,7 +1336,7 @@ class SDIReportApp {
             }
 
             pageInstructors.forEach(inst => {
-                const noteHtml = inst.note ? ` | <span style="color: #c2410c; font-weight: bold;">${this.escapeHtml(inst.note)}</span>` : '';
+                const noteHtml = inst.note ? ` | <span style="color:var(--text-orange-accent); font-weight: bold;">${this.escapeHtml(inst.note)}</span>` : '';
                 const instLabel = isAr ? 'المدرب:' : 'Instructor:';
                 const codeLabel = isAr ? 'كود:' : 'Code:';
                 const vehicleLabel = isAr ? 'المركبة:' : 'Vehicle:';
@@ -1359,7 +1359,7 @@ class SDIReportApp {
                 const isSup = !!(inst.isSupervisor || inst.shift === 'SUP');
                 if (isSup || !inst.slotsRows || inst.slotsRows.length === 0) {
                     html += `
-                        <div style="text-align: center; padding: 20px 14px; margin-top: 10px; color: #166534; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; font-weight: bold; font-size: 13px;">
+                        <div style="text-align: center; padding: 20px 14px; margin-top: 10px; color:var(--text-success); background: var(--bg-muted); border: 1px solid #bbf7d0; border-radius: 6px; font-weight: bold; font-size: 13px;">
                             👔 ${this.escapeHtml(isAr ? 'مشرف / سوبرفايزر (Supervisor) - لا توجد حصص فارغة (جميع الحصص المسندة مشغولة بنسبة إشغال 100%)' : 'Supervisor - No empty slots (Assigned sessions only with 100% occupancy)')}
                         </div>
                     </div>
@@ -1551,7 +1551,7 @@ class SDIReportApp {
             `;
 
             if (periodInstructors.length === 0) {
-                pillsHtml += `<span style="font-size: 12px; color: #64748b; padding: 4px 8px;">${this.t('noInstructorsInPeriod')}</span>`;
+                pillsHtml += `<span style="font-size: 12px; color:var(--text-muted); padding: 4px 8px;">${this.t('noInstructorsInPeriod')}</span>`;
             } else {
                 periodInstructors.forEach(inst => {
                     const isActive = (this.selectedInstId === inst.id);
@@ -1560,7 +1560,7 @@ class SDIReportApp {
                         <button class="inst-pill ${this.escapeHtml(isActive ? 'active' : '')}" data-action="select-instructor" data-inst-id="${this.escapeHtml(inst.id)}">
                             <span>${this.escapeHtml(icon)}</span>
                             <span>${this.escapeHtml(inst.shortName || inst.name)}</span>
-                            ${inst.isAutoAdded ? `<span style="font-size: 10px; color: #c2410c;" title="${this.t('badgeAutoAddedTitle')}">⚡</span>` : ''}
+                            ${inst.isAutoAdded ? `<span style="font-size: 10px; color:var(--text-orange-accent);" title="${this.t('badgeAutoAddedTitle')}">⚡</span>` : ''}
                             <span class="inst-pill-code">${this.escapeHtml(inst.shiftCode)}</span>
                         </button>
                     `;
@@ -1672,12 +1672,12 @@ class SDIReportApp {
                     if (!isOcc) {
                         if (planSession) {
                             return `
-                                <div class="slot-interactive-cell" style="background: #fff7ed; border: 1.5px dashed #c2410c; border-radius: 8px; padding: 4px;">
+                                <div class="slot-interactive-cell" style="background: var(--bg-muted); border: 1.5px dashed #c2410c; border-radius: 8px; padding: 4px;">
                                     <button class="slot-day-btn-interactive empty" style="background: #ffedd5; color: #9a3412; border-color: #fdba74; font-weight: 800; font-size: 11px; width: 100%;" data-action="apply-single-slot" data-inst-id="${this.escapeHtml(instId)}" data-slot="${this.escapeHtml(slotItem.slot)}" title="${this.escapeHtml(isAr ? 'حصة مدرجة يدوياً بخطة اليوم (خالية بالإتاحة) - انقر لتسجيلها كـ مشغول - Fixed' : 'Manually entered in Day Plan - Click to record as Occupied - Fixed')}">
                                         📌 مسجلة بالخطة (Fixed)
                                     </button>
                                     <div class="slot-quick-meta" style="margin-top: 3px; justify-content: center; gap: 4px;">
-                                        <span style="font-size: 10px; color: #c2410c; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px;" title="${this.escapeHtml(planSession.studentName || '')}">👤 ${this.escapeHtml(planSession.studentName ? planSession.studentName.split(' ')[0] : 'يدوية')}</span>
+                                        <span style="font-size: 10px; color:var(--text-orange-accent); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px;" title="${this.escapeHtml(planSession.studentName || '')}">👤 ${this.escapeHtml(planSession.studentName ? planSession.studentName.split(' ')[0] : 'يدوية')}</span>
                                         <button type="button" class="slot-meta-pill badge-fixed-pill" style="font-size: 9.5px; padding: 1px 5px; cursor: pointer;" data-action="apply-single-slot" data-inst-id="${this.escapeHtml(instId)}" data-slot="${this.escapeHtml(slotItem.slot)}" title="${this.escapeHtml(isAr ? 'اعتماد كـ مشغول - Fixed' : 'Apply as Occupied - Fixed')}">⚡ ${this.escapeHtml(isAr ? 'اعتماد' : 'Apply')}</button>
                                     </div>
                                 </div>
@@ -1744,12 +1744,12 @@ class SDIReportApp {
                     } else if (isDouble) {
                         typeBtn = `<button type="button" class="slot-meta-pill badge-double" data-action="toggle-slot-class-type" data-inst-id="${this.escapeHtml(instId)}" data-slot="${this.escapeHtml(slotItem.slot)}" data-day-group="${this.escapeHtml(dayGroup)}" title="${this.escapeHtml(isAr ? 'حصة مزدوجة (Double D) - انقر للتحويل إلى عادية' : 'Double Class (D) - Click to switch to Regular')}">⚡ دبل (D)</button>`;
                     } else {
-                        typeBtn = `<button type="button" class="slot-meta-pill" style="font-size: 10px; background: rgba(0,0,0,0.04); color: #64748b; border: 1px solid rgba(0,0,0,0.1); border-radius: 4px; padding: 1px 5px;" data-action="toggle-slot-class-type" data-inst-id="${this.escapeHtml(instId)}" data-slot="${this.escapeHtml(slotItem.slot)}" data-day-group="${this.escapeHtml(dayGroup)}" title="${this.escapeHtml(isAr ? 'حصة عادية (Regular R) - انقر للتحويل إلى مزدوجة (D)' : 'Regular (R) - Click to switch to Double (D)')}">👤 عادي (R)</button>`;
+                        typeBtn = `<button type="button" class="slot-meta-pill" style="font-size: 10px; background: rgba(0,0,0,0.04); color:var(--text-muted); border: 1px solid rgba(0,0,0,0.1); border-radius: 4px; padding: 1px 5px;" data-action="toggle-slot-class-type" data-inst-id="${this.escapeHtml(instId)}" data-slot="${this.escapeHtml(slotItem.slot)}" data-day-group="${this.escapeHtml(dayGroup)}" title="${this.escapeHtml(isAr ? 'حصة عادية (Regular R) - انقر للتحويل إلى مزدوجة (D)' : 'Regular (R) - Click to switch to Double (D)')}">👤 عادي (R)</button>`;
                     }
 
                     const fixedPill = isFixed
                         ? `<button type="button" class="slot-meta-pill badge-fixed-pill" style="cursor: pointer;" data-action="toggle-slot-fixed" data-inst-id="${this.escapeHtml(instId)}" data-slot="${this.escapeHtml(slotItem.slot)}" data-day-group="${this.escapeHtml(dayGroup)}" title="${this.escapeHtml(isAr ? 'حصة مسجلة يدوياً بالخطة (Fixed) - انقر لإلغاء التثبيت' : 'Manually registered in plan (Fixed) - Click to toggle')}">📌 Fixed</button>`
-                        : `<button type="button" class="slot-meta-pill" style="font-size: 9.5px; background: rgba(0,0,0,0.03); color: #64748b; border: 1px dashed rgba(0,0,0,0.18); border-radius: 4px; padding: 1px 4px; cursor: pointer;" data-action="toggle-slot-fixed" data-inst-id="${this.escapeHtml(instId)}" data-slot="${this.escapeHtml(slotItem.slot)}" data-day-group="${this.escapeHtml(dayGroup)}" title="${this.escapeHtml(isAr ? 'تثبيت الحصة يدوياً كـ Fixed' : 'Mark as Fixed')}">+ Fixed</button>`;
+                        : `<button type="button" class="slot-meta-pill" style="font-size: 9.5px; background: rgba(0,0,0,0.03); color:var(--text-muted); border: 1px dashed rgba(0,0,0,0.18); border-radius: 4px; padding: 1px 4px; cursor: pointer;" data-action="toggle-slot-fixed" data-inst-id="${this.escapeHtml(instId)}" data-slot="${this.escapeHtml(slotItem.slot)}" data-day-group="${this.escapeHtml(dayGroup)}" title="${this.escapeHtml(isAr ? 'تثبيت الحصة يدوياً كـ Fixed' : 'Mark as Fixed')}">+ Fixed</button>`;
 
                     let dualPill = '';
                     if (details.hasDualStudents && (category === 'MC' || details.student2Name) && loc === 'Y') {
@@ -1761,11 +1761,11 @@ class SDIReportApp {
                     let studentChip = '';
                     if (details.hasDualStudents && details.student2Name && loc === 'Y') {
                         studentChip = `
-                            <div class="slot-student-mini" style="background: #f0fdf4; border-color: #86efac; color: #166534; font-size: 10.5px; line-height: 1.3;" 
+                            <div class="slot-student-mini" style="background: var(--bg-muted); border-color: #86efac; color:var(--text-success); font-size: 10.5px; line-height: 1.3;" 
                                 data-slot-tooltip-proxy="1"
                                 title="${this.escapeHtml(hoverIndicator)}">
                                 <div>👤 1: ${this.escapeHtml(details.studentName || '-')} <span style="font-size:9.5px; opacity:0.8; font-family:monospace;">(#${this.escapeHtml(details.studentId || '-')})</span></div>
-                                <div style="font-weight: 700; color: #15803d;">👥 2: ${this.escapeHtml(details.student2Name)} <span style="font-size:9.5px; opacity:0.8; font-family:monospace;">(#${this.escapeHtml(details.student2Id || '-')})</span></div>
+                                <div style="font-weight: 700; color:var(--text-success);">👥 2: ${this.escapeHtml(details.student2Name)} <span style="font-size:9.5px; opacity:0.8; font-family:monospace;">(#${this.escapeHtml(details.student2Id || '-')})</span></div>
                             </div>
                         `;
                     } else if (details.studentName || details.studentId) {
@@ -1794,7 +1794,7 @@ class SDIReportApp {
                 const sunCell = renderSlotCell('sun');
 
                 const bothBtn = (isSatOcc && isSunOcc)
-                    ? `<button class="slot-both-btn" data-action="toggle-sat-thu" data-inst-id="${this.escapeHtml(instId)}" data-slot="${this.escapeHtml(slotItem.slot)}" data-status="empty" style="background:#fee2e2; color:#991b1b; border-color:#fca5a5;" title="${this.escapeHtml(isAr ? 'تفريغ الحصة لكامل الأسبوع' : 'Free for whole week')}">${this.t('btnFree')}</button>`
+                    ? `<button class="slot-both-btn" data-action="toggle-sat-thu" data-inst-id="${this.escapeHtml(instId)}" data-slot="${this.escapeHtml(slotItem.slot)}" data-status="empty" style="background:#fee2e2; color:var(--text-danger); border-color:#fca5a5;" title="${this.escapeHtml(isAr ? 'تفريغ الحصة لكامل الأسبوع' : 'Free for whole week')}">${this.t('btnFree')}</button>`
                     : `<button class="slot-both-btn" data-action="toggle-sat-thu" data-inst-id="${this.escapeHtml(instId)}" data-slot="${this.escapeHtml(slotItem.slot)}" data-status="occupied" title="${this.escapeHtml(isAr ? 'حجز الحصة لكامل الأسبوع (السبت-الخميس)' : 'Book for whole week')}">${this.t('btnBook')}</button>`;
 
                 rowsHtml += `
@@ -1802,7 +1802,7 @@ class SDIReportApp {
                         <td class="td-slot">
                             <div style="display: flex; flex-direction: column; gap: 1px;">
                                 <strong style="font-size: 12.5px; color: var(--text-main);">${this.t('slotTitle')} ${this.escapeHtml(slotItem.slot)}</strong>
-                                <span style="font-size: 10.5px; color: #64748b; direction: ltr; font-weight: 600;">${this.escapeHtml(slotTimeStr)}</span>
+                                <span style="font-size: 10.5px; color:var(--text-muted); direction: ltr; font-weight: 600;">${this.escapeHtml(slotTimeStr)}</span>
                             </div>
                         </td>
                         <td class="td-sat">${this.escapeHtml(satCell)}</td>
@@ -1836,7 +1836,7 @@ class SDIReportApp {
                 <div style="background: var(--bg-surface); border: 2px dashed var(--border-color); border-radius: 12px; padding: 50px 20px; text-align: center; margin-top: 10px;">
                     <div style="font-size: 48px; margin-bottom: 14px;">✨</div>
                     <h3 style="font-size: 17px; font-weight: 800; color: var(--text-main); margin-bottom: 6px;">${this.escapeHtml(isAr ? 'تم تصفير جداول الحصص بالكامل' : 'All Slots Zeroed Out')}</h3>
-                    <p style="font-size: 13.5px; color: #64748b; margin-bottom: 20px;">${this.escapeHtml(isAr ? 'لا يوجد مدربين مسجلين في النظام حالياً (0 مدربين). يمكنك استخدام نموذج التسجيل أعلاه لتسجيل مدرب جديد أو رفع ملف التدريب المعتمد.' : 'No instructors registered currently (0 instructors). Register a new instructor above or upload an institute training schedule.')}</p>
+                    <p style="font-size: 13.5px; color:var(--text-muted); margin-bottom: 20px;">${this.escapeHtml(isAr ? 'لا يوجد مدربين مسجلين في النظام حالياً (0 مدربين). يمكنك استخدام نموذج التسجيل أعلاه لتسجيل مدرب جديد أو رفع ملف التدريب المعتمد.' : 'No instructors registered currently (0 instructors). Register a new instructor above or upload an institute training schedule.')}</p>
                     <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
                         <button class="btn btn-primary" data-action="upload-availability">
                             <span>📤</span> ${this.t('btnUploadFile')}
@@ -1930,10 +1930,10 @@ class SDIReportApp {
                     ? 'وفق اللائحة المعتمدة، جدول مساعد المدرب والمشرف مرن وخالي من خانات الحصص الفارغة، ولا يُسجل له عدد محدد مسبقاً من الحصص، بل الحصص التي يقوم بتدريبها هي العدد الذي يُسجل له فقط (عند تدريب حصتين يُسجل له 2، وعند تدريب ثلاث يُسجل 3 ولا تُسجل له حصص فارغة).'
                     : 'According to regulations, assistants and supervisors have a flexible schedule. Only actually trained sessions are recorded, with zero empty slots.';
                 tableLayoutHtml = `
-                    <div style="background: #fffbeb; border: 1.5px dashed #fde68a; border-radius: 10px; padding: 40px 20px; text-align: center; margin-top: 10px;">
+                    <div style="background: var(--bg-muted); border: 1.5px dashed #b45309; border-radius: 10px; padding: 40px 20px; text-align: center; margin-top: 10px;">
                         <div style="font-size: 38px; margin-bottom: 10px;">${this.escapeHtml(roleIcon)}</div>
                         <h4 style="font-size: 15px; font-weight: 800; color: #92400e; margin-bottom: 6px;">${this.escapeHtml(roleTitle)}</h4>
-                        <p style="font-size: 13px; color: #b45309; max-width: 600px; margin: 0 auto 16px auto; line-height: 1.6;">${this.escapeHtml(roleDesc)}</p>
+                        <p style="font-size: 13px; color:var(--text-orange-accent); max-width: 600px; margin: 0 auto 16px auto; line-height: 1.6;">${this.escapeHtml(roleDesc)}</p>
                     </div>
                 `;
             } else if (visibleSlots.length > 5) {
@@ -1960,14 +1960,14 @@ class SDIReportApp {
                         <div class="focused-inst-meta">
                             <div>
                                 <h3 style="font-size: 17px; font-weight: 800; color: #0c1e42; margin-bottom: 2px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                                    ${this.escapeHtml(inst.name)} <span style="font-size: 13px; color: #64748b;">(#${this.escapeHtml(inst.id)})</span>
+                                    ${this.escapeHtml(inst.name)} <span style="font-size: 13px; color:var(--text-muted);">(#${this.escapeHtml(inst.id)})</span>
                                     ${inst.isAutoAdded ? `<span class="auto-added-badge" title="${this.t('badgeAutoAddedTitle')}">${this.t('badgeAutoAdded')}</span>` : ''}
                                 </h3>
                                 <div style="display: flex; gap: 8px; align-items: center; margin-top: 4px;">
                                     <span style="background: #eff3fa; color: #09296b; font-size: 11px; padding: 2px 8px; border-radius: 4px; font-weight: 800;">
                                         ${this.escapeHtml(isAr ? 'كود الوردية:' : 'Shift Code:')} ${this.escapeHtml(inst.shiftCode)}
                                     </span>
-                                    <span style="font-size: 12px; color: #475569;">${this.escapeHtml(inst.vehicleType)}</span>
+                                    <span style="font-size: 12px; color:var(--text-secondary);">${this.escapeHtml(inst.vehicleType)}</span>
                                 </div>
                             </div>
                         </div>
@@ -1991,7 +1991,7 @@ class SDIReportApp {
                     </div>
 
                     <!-- إحصائيات سريعة للحصص المسجلة فقط -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; background: #f8fafc; padding: 8px 14px; border-radius: 6px; border: 1px solid #e2e8f0; font-size: 12.5px; flex-wrap: wrap; gap: 8px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; background: var(--bg-muted); padding: 8px 14px; border-radius: 6px; border: 1px solid var(--border-color); font-size: 12.5px; flex-wrap: wrap; gap: 8px;">
                         <span>
                             ${isSup 
                                 ? (isAr ? `👔 <strong>مشرف / سوبرفايزر</strong> (بدون جدول ثابت | الحصص المسجلة فقط: <strong>${visibleSlots.length} حصة</strong>)` : `👔 <strong>Supervisor</strong> (No fixed schedule | Recorded: <strong>${visibleSlots.length}</strong>)`)
@@ -1999,9 +1999,9 @@ class SDIReportApp {
                             }
                         </span>
                         <div style="display: flex; gap: 14px;">
-                            <span>${this.escapeHtml(isAr ? 'مشغولة:' : 'Occupied:')} <strong style="color: #c2410c;">${this.escapeHtml(curOcc)}</strong></span>
-                            <span>${this.escapeHtml(isAr ? 'فارغة:' : 'Empty:')} <strong style="color: #15803d;">${this.escapeHtml(curEmp)}</strong></span>
-                            <span>${this.t('instShiftRate')} <strong style="color: #09296b;">${this.escapeHtml(curRate)}%</strong></span>
+                            <span>${this.escapeHtml(isAr ? 'مشغولة:' : 'Occupied:')} <strong style="color:var(--text-orange-accent);">${this.escapeHtml(curOcc)}</strong></span>
+                            <span>${this.escapeHtml(isAr ? 'فارغة:' : 'Empty:')} <strong style="color:var(--text-success);">${this.escapeHtml(curEmp)}</strong></span>
+                            <span>${this.t('instShiftRate')} <strong style="color:var(--text-accent);">${this.escapeHtml(curRate)}%</strong></span>
                         </div>
                     </div>
 
@@ -2026,7 +2026,7 @@ class SDIReportApp {
                                 <span style="font-size: 11px; background: #eff3fa; color: #09296b; padding: 1px 6px; border-radius: 4px; ${isAr ? 'margin-right: 4px;' : 'margin-left: 4px;'} font-weight: 800;">${this.escapeHtml(inst.shiftCode)}</span>
                             </div>
                             <div style="display: flex; align-items: center; gap: 8px;">
-                                <span style="font-size: 11.5px; color: #64748b;">${this.escapeHtml(inst.shiftName)}</span>
+                                <span style="font-size: 11.5px; color:var(--text-muted);">${this.escapeHtml(inst.shiftName)}</span>
                                 <button class="btn btn-outline btn-sm" style="font-size: 10.5px; padding: 2px 7px;" data-action="open-instructor-edit" data-inst-id="${this.escapeHtml(inst.id)}" title="تعديل التكويد">
                                     ⚙️ ${this.escapeHtml(isAr ? 'تكويد' : 'Code')}
                                 </button>
@@ -2044,7 +2044,7 @@ class SDIReportApp {
 
         // شريط تصفية الفترات الصباحية والمسائية والكل
         const periodFilterToolbar = `
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; background: #f8fafc; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border-color);">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; background: var(--bg-muted); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border-color);">
                 <div class="period-filter-group">
                     <span style="font-size: 12px; font-weight: 800; color: var(--text-secondary); padding: 0 6px;">⏱️ ${this.t('editorPeriodsTitle')}</span>
                     <button class="period-filter-btn ${this.escapeHtml(this.activePeriodFilter === 'morning' ? 'active' : '')}" data-action="set-period-filter" data-value="morning" title="تحميل مدربي الفترة الصباحية الأولى فقط">
@@ -2073,7 +2073,7 @@ class SDIReportApp {
                         <span style="font-size: 20px;">📝</span>
                         <div>
                             <strong style="font-size: 14px; color: var(--text-main);">${this.t('prominentFormTitle')}</strong>
-                            <span style="font-size: 11px; color: #0369a1; background: #e0f2fe; padding: 2px 8px; border-radius: 4px; font-weight: bold; ${isAr ? 'margin-right: 8px;' : 'margin-left: 8px;'}">
+                            <span style="font-size: 11px; color:#0369a1; background: #e0f2fe; padding: 2px 8px; border-radius: 4px; font-weight: bold; ${isAr ? 'margin-right: 8px;' : 'margin-left: 8px;'}">
                                 ${this.t('prominentFormBadge')}
                             </span>
                         </div>
@@ -2087,17 +2087,17 @@ class SDIReportApp {
                     <form data-form="instructor-inline" style="display: flex; flex-direction: column; gap: 14px;">
                         <div class="coding-form-grid">
                             <div class="form-group">
-                                <label for="inline-inst-name">${this.t('lblInstName')} <span style="color:#dc2626;">*</span></label>
+                                <label for="inline-inst-name">${this.t('lblInstName')} <span style="color:var(--text-danger);">*</span></label>
                                 <input type="text" id="inline-inst-name" class="form-control" placeholder="مثال: Maqsood Ali" required data-input="inline-preview">
                             </div>
 
                             <div class="form-group">
-                                <label for="inline-inst-id">${this.t('lblInstId')} <span style="color:#dc2626;">*</span></label>
+                                <label for="inline-inst-id">${this.t('lblInstId')} <span style="color:var(--text-danger);">*</span></label>
                                 <input type="text" id="inline-inst-id" class="form-control" placeholder="مثال: 102671" required>
                             </div>
 
                             <div class="form-group">
-                                <label for="inline-inst-category">${this.t('lblInstCategory')} <span style="color:#dc2626;">*</span></label>
+                                <label for="inline-inst-category">${this.t('lblInstCategory')} <span style="color:var(--text-danger);">*</span></label>
                                 <select id="inline-inst-category" class="form-control" data-change="inline-preview">
                                     <option value="LMFM">🚗 ${this.escapeHtml(isAr ? 'مركبة خفيفة - جير عادي (LMFM - 40 دقيقة)' : 'Light Motor - Manual (LMFM - 40 mins)')}</option>
                                     <option value="LMFA">🚙 ${this.escapeHtml(isAr ? 'مركبة خفيفة - أوتوماتيك (LMFA - 40 دقيقة)' : 'Light Motor - Automatic (LMFA - 40 mins)')}</option>
@@ -2108,7 +2108,7 @@ class SDIReportApp {
                             </div>
 
                             <div class="form-group">
-                                <label for="inline-inst-shift">${this.t('lblInstShift')} <span style="color:#dc2626;">*</span></label>
+                                <label for="inline-inst-shift">${this.t('lblInstShift')} <span style="color:var(--text-danger);">*</span></label>
                                 <select id="inline-inst-shift" class="form-control" data-change="inline-preview">
                                     <option value="S1">🌅 ${this.escapeHtml(isAr ? 'الفترة الصباحية (الأولى) - خفيف (1-10 ذكور / 1-9 إناث) أو ثقيل/باص (1-12) أو دراجة إدارة (1-13)' : 'Morning Shift (1st)')}</option>
                                     <option value="S2">🌇 ${this.escapeHtml(isAr ? 'الفترة المسائية (الثانية) - خفيف (11-20 ذكور / 11-19 إناث) أو ثقيل/باص (13-24) أو دراجة إدارة (14-26)' : 'Evening Shift (2nd)')}</option>
@@ -2118,11 +2118,11 @@ class SDIReportApp {
                         </div>
 
                         <!-- شريط المعاينة وزر الحفظ المباشر -->
-                        <div style="display: flex; justify-content: space-between; align-items: center; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 10px 14px; flex-wrap: wrap; gap: 10px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; background: var(--bg-muted); border: 1px solid #bbf7d0; border-radius: 8px; padding: 10px 14px; flex-wrap: wrap; gap: 10px;">
                             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                                <span style="font-size: 12.5px; font-weight: 800; color: #166534;">${this.t('lblShiftCodePreview')}</span>
+                                <span style="font-size: 12.5px; font-weight: 800; color:var(--text-success);">${this.t('lblShiftCodePreview')}</span>
                                 <span id="inline-preview-code" class="smart-code-badge">LMFM-S1</span>
-                                <span id="inline-preview-desc" style="font-size: 12px; color: #15803d; font-weight: 600;">
+                                <span id="inline-preview-desc" style="font-size: 12px; color:var(--text-success); font-weight: 600;">
                                     ${this.escapeHtml(isAr ? 'الحصص المعتمدة: 10 حصص (1 إلى 10) فقط (السعة الكلية 20 حصة)' : 'Approved slots: 10 slots (1 to 10) (20 capacity)')}
                                 </span>
                             </div>
@@ -3419,7 +3419,7 @@ class SDIReportApp {
         if (sub) {
             let subHtml = `المدرب: <strong>${this.escapeHtml(inst.name)}</strong> | الفئة: <strong>${this.escapeHtml(inst.category)}</strong> | الحصة ${this.escapeHtml(slotNumber)} (${dayName})`;
             if (details.isDoublePart2) {
-                subHtml += `<br><span style="color:#b45309; font-weight:700;">⚠️ هذه الحصة جزء ثانٍ لحصة مزدوجة تابعة للحصة #${details.parentSlot || (slotNumber - 1)}. الحصص المزدوجة حصتان فقط وممنوع تمديدها.</span>`;
+                subHtml += `<br><span style="color:var(--text-orange-accent); font-weight:700;">⚠️ هذه الحصة جزء ثانٍ لحصة مزدوجة تابعة للحصة #${details.parentSlot || (slotNumber - 1)}. الحصص المزدوجة حصتان فقط وممنوع تمديدها.</span>`;
             }
             sub.innerHTML = subHtml;
         }
@@ -3618,7 +3618,7 @@ class SDIReportApp {
         if (totalInsts === 0) {
             rowsHtml = `
                 <tr>
-                    <td colspan="8" style="text-align: center; padding: 40px 15px; color: #64748b; font-size: 13.5px;">
+                    <td colspan="8" style="text-align: center; padding: 40px 15px; color:var(--text-muted); font-size: 13.5px;">
                         ${this.escapeHtml(isAr 
                             ? '✨ تم تصفير كافة المدربين بالكامل (0 مدربين). استخدم النموذج أعلاه لتسجيل وتكويد مدرب جديد أو ارفع ملف التدريب المعتمد.' 
                             : '✨ All instructors cleared (0 instructors). Use the form above to register and code an instructor or upload a schedule file.')}
@@ -3637,7 +3637,7 @@ class SDIReportApp {
                 if (isSup) {
                     shiftBadge = `<span style="background:#fef3c7; color:#92400e; padding:3px 8px; border-radius:4px; font-weight:700; font-size:11px;">👔 ${this.escapeHtml(isAr ? 'مشرف (تكليف طارئ)' : 'Supervisor (Ad-hoc)')}</span>`;
                 } else if (isAst) {
-                    shiftBadge = `<span style="background:#f3e8ff; color:#7e22ce; padding:3px 8px; border-radius:4px; font-weight:700; font-size:11px;">🤝 ${this.escapeHtml(isAr ? 'مساعد مدرب (جدول مرن)' : 'Assistant (Flexible)')}</span>`;
+                    shiftBadge = `<span style="background:#f3e8ff; color:var(--text-purple); padding:3px 8px; border-radius:4px; font-weight:700; font-size:11px;">🤝 ${this.escapeHtml(isAr ? 'مساعد مدرب (جدول مرن)' : 'Assistant (Flexible)')}</span>`;
                 } else if (inst.category === 'MC') {
                     if (inst.shift === 'S2') {
                         shiftBadge = `<span class="shift-badge-evening">🏍️ ${this.escapeHtml(isAr ? 'مسائي إدارة (14-26 | 13 حصة)' : 'HQ Evening (14-26 | 13 slots)')}</span>`;
@@ -3667,9 +3667,9 @@ class SDIReportApp {
                 // شارة الصفة والجنس
                 let roleGenderBadge = '';
                 if (isSup) {
-                    roleGenderBadge = `<span style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; padding:2px 7px; border-radius:4px; font-weight:700; font-size:11px;">👔 ${this.escapeHtml(isAr ? 'مشرف / سوبرفايزر' : 'Supervisor')}</span>`;
+                    roleGenderBadge = `<span style="background:#fef3c7; color:#92400e; border:1px solid #fde68a; padding:2px 7px; border-radius:4px; font-weight:700; font-size:11px;">👔 ${this.escapeHtml(isAr ? 'مشرف / سوبرفايزر' : 'Supervisor')}</span>`;
                 } else if (isAst) {
-                    roleGenderBadge = `<span style="background:#f3e8ff; color:#7e22ce; border:1px solid #e9d5ff; padding:2px 7px; border-radius:4px; font-weight:700; font-size:11px;">🤝 ${this.escapeHtml(isAr ? 'مساعد مدرب' : 'Assistant Trainer')}</span>`;
+                    roleGenderBadge = `<span style="background:#f3e8ff; color:var(--text-purple); border:1px solid #e9d5ff; padding:2px 7px; border-radius:4px; font-weight:700; font-size:11px;">🤝 ${this.escapeHtml(isAr ? 'مساعد مدرب' : 'Assistant Trainer')}</span>`;
                 } else if (isFem) {
                     roleGenderBadge = `<span style="background:#fce7f3; color:#be185d; border:1px solid #fbcfe8; padding:2px 7px; border-radius:4px; font-weight:700; font-size:11px;">👩 ${this.escapeHtml(isAr ? 'مدربة سيدة (9 حصص | 18 سعة)' : 'Female (9 slots | 18 cap)')}</span>`;
                 } else {
@@ -3680,7 +3680,7 @@ class SDIReportApp {
                 
                 let shiftActionBtn = '';
                 if (isFlex) {
-                    shiftActionBtn = `<span style="font-size:11px; color:#7e22ce; font-weight:bold;">${this.escapeHtml(isAr ? 'جدول مرن' : 'Flexible')}</span>`;
+                    shiftActionBtn = `<span style="font-size:11px; color:var(--text-purple); font-weight:bold;">${this.escapeHtml(isAr ? 'جدول مرن' : 'Flexible')}</span>`;
                 } else if (inst.category === 'MC') {
                     const nextShift = inst.shift === 'FIX' ? 'S1' : (inst.shift === 'S1' ? 'S2' : 'FIX');
                     const nextLabel = inst.shift === 'FIX' ? (isAr ? 'صباحي إدارة' : 'HQ Morning') : (inst.shift === 'S1' ? (isAr ? 'مسائي إدارة' : 'HQ Evening') : (isAr ? 'فرعي' : 'Branch FIX'));
@@ -3694,28 +3694,28 @@ class SDIReportApp {
                 // حساب السعة والنطاق المعتمد
                 let slotsRangeStr = '';
                 if (isFlex) {
-                    slotsRangeStr = `<span style="color:#7e22ce; font-weight:700;">${this.escapeHtml(isAr ? 'الحصص المسجلة فقط (جدول مرن | 0 خالية)' : 'Recorded only (Flexible | 0 empty)')}</span>`;
+                    slotsRangeStr = `<span style="color:var(--text-purple); font-weight:700;">${this.escapeHtml(isAr ? 'الحصص المسجلة فقط (جدول مرن | 0 خالية)' : 'Recorded only (Flexible | 0 empty)')}</span>`;
                 } else if (inst.category === 'MC') {
                     if (inst.shift === 'S2') {
-                        slotsRangeStr = `<span style="color:#166534; font-weight:700;">14 إلى 26 (13 حصة يومياً | 26 سعة)</span>`;
+                        slotsRangeStr = `<span style="color:var(--text-success); font-weight:700;">14 إلى 26 (13 حصة يومياً | 26 سعة)</span>`;
                     } else if (inst.shift === 'S1') {
-                        slotsRangeStr = `<span style="color:#166534; font-weight:700;">1 إلى 13 (13 حصة يومياً | 26 سعة)</span>`;
+                        slotsRangeStr = `<span style="color:var(--text-success); font-weight:700;">1 إلى 13 (13 حصة يومياً | 26 سعة)</span>`;
                     } else {
-                        slotsRangeStr = `<span style="color:#166534; font-weight:700;">6 إلى 17 (12 حصة يومياً | 24 سعة)</span>`;
+                        slotsRangeStr = `<span style="color:var(--text-success); font-weight:700;">6 إلى 17 (12 حصة يومياً | 24 سعة)</span>`;
                     }
                 } else if (inst.category === 'HB' || inst.category === 'HT' || inst.category === 'LB') {
                     slotsRangeStr = inst.shift === 'S2'
-                        ? `<span style="color:#166534; font-weight:700;">13 إلى 24 (12 حصة يومياً | 24 سعة)</span>`
-                        : `<span style="color:#166534; font-weight:700;">1 إلى 12 (12 حصة يومياً | 24 سعة)</span>`;
+                        ? `<span style="color:var(--text-success); font-weight:700;">13 إلى 24 (12 حصة يومياً | 24 سعة)</span>`
+                        : `<span style="color:var(--text-success); font-weight:700;">1 إلى 12 (12 حصة يومياً | 24 سعة)</span>`;
                 } else {
                     if (isFem) {
                         slotsRangeStr = inst.shift === 'S2'
-                            ? `<span style="color:#166534; font-weight:700;">11 إلى 19 (9 حصص يومياً | 18 سعة)</span>`
-                            : `<span style="color:#166534; font-weight:700;">1 إلى 9 (9 حصص يومياً | 18 سعة)</span>`;
+                            ? `<span style="color:var(--text-success); font-weight:700;">11 إلى 19 (9 حصص يومياً | 18 سعة)</span>`
+                            : `<span style="color:var(--text-success); font-weight:700;">1 إلى 9 (9 حصص يومياً | 18 سعة)</span>`;
                     } else {
                         slotsRangeStr = inst.shift === 'S2'
-                            ? `<span style="color:#166534; font-weight:700;">11 إلى 20 (10 حصص يومياً | 20 سعة)</span>`
-                            : `<span style="color:#166534; font-weight:700;">1 إلى 10 (10 حصص يومياً | 20 سعة)</span>`;
+                            ? `<span style="color:var(--text-success); font-weight:700;">11 إلى 20 (10 حصص يومياً | 20 سعة)</span>`
+                            : `<span style="color:var(--text-success); font-weight:700;">1 إلى 10 (10 حصص يومياً | 20 سعة)</span>`;
                     }
                 }
 
@@ -3725,7 +3725,7 @@ class SDIReportApp {
 
                 rowsHtml += `
                     <tr>
-                        <td style="font-weight: 800; font-family: monospace; color: #0369a1;">#${this.escapeHtml(inst.id)}</td>
+                        <td style="font-weight: 800; font-family: monospace; color:var(--text-sky);">#${this.escapeHtml(inst.id)}</td>
                         <td>
                             <div style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                                 <strong style="font-size: 13px; color: var(--text-main);">${this.escapeHtml(icon)} ${this.escapeHtml(inst.name)}</strong>
@@ -3733,7 +3733,7 @@ class SDIReportApp {
                             </div>
                         </td>
                         <td>${roleGenderBadge}</td>
-                        <td><span style="font-size: 12px; color: #475569;">${this.escapeHtml(inst.vehicleType)}</span></td>
+                        <td><span style="font-size: 12px; color:var(--text-secondary);">${this.escapeHtml(inst.vehicleType)}</span></td>
                         <td>${shiftBadge}</td>
                         <td><span class="smart-code-badge">${this.escapeHtml(inst.shiftCode)}</span></td>
                         <td><span style="font-size: 11.5px;">${this.escapeHtml(slotsRangeStr)}</span></td>
@@ -3774,34 +3774,34 @@ class SDIReportApp {
 
                 <!-- بطاقات إحصائيات الكادر التدريبي (KPIs) -->
                 <div class="summary-cards-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px;">
-                    <div class="summary-card" style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; border-right: 4px solid #0369a1;">
-                        <span style="font-size: 11.5px; color: #64748b; font-weight: 700;">👥 ${this.t('tab4TotalKpi')}</span>
-                        <div style="font-size: 22px; font-weight: 900; color: #0f172a; margin-top: 4px;">${this.escapeHtml(totalInsts)}</div>
-                        <span style="font-size: 11px; color: #0369a1;">${this.escapeHtml(isAr ? 'إجمالي المدربين والمشرفين' : 'Total staff')}</span>
+                    <div class="summary-card" style="background: var(--bg-surface); border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; border-right: 4px solid #0369a1;">
+                        <span style="font-size: 11.5px; color:var(--text-muted); font-weight: 700;">👥 ${this.t('tab4TotalKpi')}</span>
+                        <div style="font-size: 22px; font-weight: 900; color:var(--text-main); margin-top: 4px;">${this.escapeHtml(totalInsts)}</div>
+                        <span style="font-size: 11px; color:var(--text-sky);">${this.escapeHtml(isAr ? 'إجمالي المدربين والمشرفين' : 'Total staff')}</span>
                     </div>
 
-                    <div class="summary-card" style="background: white; border: 1px solid #f3e8ff; border-radius: 8px; padding: 12px 16px; border-right: 4px solid #9333ea;">
-                        <span style="font-size: 11.5px; color: #7e22ce; font-weight: 700;">👔 المشرفون ومساعدو المدربين</span>
-                        <div style="font-size: 22px; font-weight: 900; color: #7e22ce; margin-top: 4px;">${this.escapeHtml(supervisorCount + assistantCount)}</div>
-                        <span style="font-size: 11px; color: #9333ea;">${isAr ? `مشرف: ${supervisorCount} | مساعد: ${assistantCount} (جدول مرن)` : `Sup: ${supervisorCount} | Ast: ${assistantCount} (Flexible)`}</span>
+                    <div class="summary-card" style="background: var(--bg-surface); border: 1px solid #f3e8ff; border-radius: 8px; padding: 12px 16px; border-right: 4px solid #9333ea;">
+                        <span style="font-size: 11.5px; color:var(--text-purple); font-weight: 700;">👔 المشرفون ومساعدو المدربين</span>
+                        <div style="font-size: 22px; font-weight: 900; color:var(--text-purple); margin-top: 4px;">${this.escapeHtml(supervisorCount + assistantCount)}</div>
+                        <span style="font-size: 11px; color: var(--text-purple);">${isAr ? `مشرف: ${supervisorCount} | مساعد: ${assistantCount} (جدول مرن)` : `Sup: ${supervisorCount} | Ast: ${assistantCount} (Flexible)`}</span>
                     </div>
 
-                    <div class="summary-card" style="background: white; border: 1px solid #fbcfe8; border-radius: 8px; padding: 12px 16px; border-right: 4px solid #db2777;">
-                        <span style="font-size: 11.5px; color: #9d174d; font-weight: 700;">👩 ${this.t('tab4FemaleKpi')}</span>
-                        <div style="font-size: 22px; font-weight: 900; color: #be185d; margin-top: 4px;">${this.escapeHtml(femaleCount)}</div>
-                        <span style="font-size: 11px; color: #be185d;">${this.escapeHtml(isAr ? '9 حصص يومياً (18 حصة معتمدة)' : '9 slots daily (18 cap)')}</span>
+                    <div class="summary-card" style="background: var(--bg-surface); border: 1px solid #fbcfe8; border-radius: 8px; padding: 12px 16px; border-right: 4px solid #db2777;">
+                        <span style="font-size: 11.5px; color: var(--text-pink); font-weight: 700;">👩 ${this.t('tab4FemaleKpi')}</span>
+                        <div style="font-size: 22px; font-weight: 900; color: var(--text-pink); margin-top: 4px;">${this.escapeHtml(femaleCount)}</div>
+                        <span style="font-size: 11px; color: var(--text-pink);">${this.escapeHtml(isAr ? '9 حصص يومياً (18 حصة معتمدة)' : '9 slots daily (18 cap)')}</span>
                     </div>
 
-                    <div class="summary-card" style="background: white; border: 1px solid #bae6fd; border-radius: 8px; padding: 12px 16px; border-right: 4px solid #0369a1;">
-                        <span style="font-size: 11.5px; color: #0369a1; font-weight: 700;">👨 مدربين رسميين (ذكور)</span>
-                        <div style="font-size: 22px; font-weight: 900; color: #0369a1; margin-top: 4px;">${this.escapeHtml(maleCount)}</div>
-                        <span style="font-size: 11px; color: #0369a1;">${this.escapeHtml(isAr ? '10 حصص يومياً (20 حصة معتمدة)' : '10 slots daily (20 cap)')}</span>
+                    <div class="summary-card" style="background: var(--bg-surface); border: 1px solid #bae6fd; border-radius: 8px; padding: 12px 16px; border-right: 4px solid #0369a1;">
+                        <span style="font-size: 11.5px; color:var(--text-sky); font-weight: 700;">👨 مدربين رسميين (ذكور)</span>
+                        <div style="font-size: 22px; font-weight: 900; color:var(--text-sky); margin-top: 4px;">${this.escapeHtml(maleCount)}</div>
+                        <span style="font-size: 11px; color:var(--text-sky);">${this.escapeHtml(isAr ? '10 حصص يومياً (20 حصة معتمدة)' : '10 slots daily (20 cap)')}</span>
                     </div>
 
-                    <div class="summary-card" style="background: white; border: 1px solid #bbf7d0; border-radius: 8px; padding: 12px 16px; border-right: 4px solid #15803d;">
-                        <span style="font-size: 11.5px; color: #15803d; font-weight: 700;">🌅 وردية صباحية / مسائية</span>
-                        <div style="font-size: 18px; font-weight: 900; color: #166534; margin-top: 4px;">${this.escapeHtml(morningCount)} ص | ${this.escapeHtml(eveningCount)} م</div>
-                        <span style="font-size: 11px; color: #15803d;">${this.escapeHtml(isAr ? 'توزيع الورديات الأساسية' : 'Primary shifts distribution')}</span>
+                    <div class="summary-card" style="background: var(--bg-surface); border: 1px solid #bbf7d0; border-radius: 8px; padding: 12px 16px; border-right: 4px solid #15803d;">
+                        <span style="font-size: 11.5px; color:var(--text-success); font-weight: 700;">🌅 وردية صباحية / مسائية</span>
+                        <div style="font-size: 18px; font-weight: 900; color:var(--text-success); margin-top: 4px;">${this.escapeHtml(morningCount)} ص | ${this.escapeHtml(eveningCount)} م</div>
+                        <span style="font-size: 11px; color:var(--text-success);">${this.escapeHtml(isAr ? 'توزيع الورديات الأساسية' : 'Primary shifts distribution')}</span>
                     </div>
                 </div>
 
@@ -3814,7 +3814,7 @@ class SDIReportApp {
                                 ${this.t('prominentFormTitle')}
                             </strong>
                         </div>
-                        <span style="font-size: 11.5px; color: #0369a1; background: #e0f2fe; padding: 2px 8px; border-radius: 4px; font-weight: bold;">
+                        <span style="font-size: 11.5px; color:#0369a1; background: #e0f2fe; padding: 2px 8px; border-radius: 4px; font-weight: bold;">
                             ${this.t('prominentFormBadge')}
                         </span>
                     </div>
@@ -3823,17 +3823,17 @@ class SDIReportApp {
                         <form data-form="instructor-tab4" style="display: flex; flex-direction: column; gap: 14px;">
                             <div class="coding-form-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px;">
                                 <div class="form-group">
-                                    <label for="tab4-inst-name">${this.t('lblInstName')} <span style="color:#dc2626;">*</span></label>
+                                    <label for="tab4-inst-name">${this.t('lblInstName')} <span style="color:var(--text-danger);">*</span></label>
                                     <input type="text" id="tab4-inst-name" class="form-control" placeholder="${this.escapeHtml(isAr ? 'مثال: Maqsood Ali Kachkol Amir' : 'e.g. Maqsood Ali')}" required data-input="tab4-preview">
                                 </div>
 
                                 <div class="form-group">
-                                    <label for="tab4-inst-id">${this.t('lblInstId')} <span style="color:#dc2626;">*</span></label>
+                                    <label for="tab4-inst-id">${this.t('lblInstId')} <span style="color:var(--text-danger);">*</span></label>
                                     <input type="text" id="tab4-inst-id" class="form-control" placeholder="${this.escapeHtml(isAr ? 'مثال: 102671' : 'e.g. 102671')}" required>
                                 </div>
 
                                 <div class="form-group">
-                                    <label for="tab4-inst-role">${this.t('lblInstRole')} <span style="color:#dc2626;">*</span></label>
+                                    <label for="tab4-inst-role">${this.t('lblInstRole')} <span style="color:var(--text-danger);">*</span></label>
                                     <select id="tab4-inst-role" class="form-control" data-change="tab4-preview">
                                         <option value="instructor">🚗 مدرب تدريب رسمي (10 حصص خفيفة ذكور / 9 إناث / 12 ثقيل وباص / 13 دراجة)</option>
                                         <option value="assistant">🤝 مساعد مدرب (جدول مرن - الحصص المسجلة فقط | 0 خالية)</option>
@@ -3842,7 +3842,7 @@ class SDIReportApp {
                                 </div>
 
                                 <div class="form-group">
-                                    <label for="tab4-inst-gender">${this.t('lblInstGender')} <span style="color:#dc2626;">*</span></label>
+                                    <label for="tab4-inst-gender">${this.t('lblInstGender')} <span style="color:var(--text-danger);">*</span></label>
                                     <select id="tab4-inst-gender" class="form-control" data-change="tab4-preview">
                                         <option value="male">👨 ذكر (10 حصص للمركبات الخفيفة | 20 سعة)</option>
                                         <option value="female">👩 سيدة / أنثى (9 حصص للمركبات الخفيفة | 18 سعة)</option>
@@ -3850,7 +3850,7 @@ class SDIReportApp {
                                 </div>
 
                                 <div class="form-group">
-                                    <label for="tab4-inst-category">${this.t('lblInstCategory')} <span style="color:#dc2626;">*</span></label>
+                                    <label for="tab4-inst-category">${this.t('lblInstCategory')} <span style="color:var(--text-danger);">*</span></label>
                                     <select id="tab4-inst-category" class="form-control" data-change="tab4-preview">
                                         <option value="LMFM">${this.escapeHtml(isAr ? '🚗 مركبة خفيفة - جير عادي (LMFM - 40 د)' : '🚗 Light Motor - Manual (LMFM - 40m)')}</option>
                                         <option value="LMFA">${this.escapeHtml(isAr ? '🚙 مركبة خفيفة - أوتوماتيك (LMFA - 40 د)' : '🚙 Light Motor - Automatic (LMFA - 40m)')}</option>
@@ -3861,7 +3861,7 @@ class SDIReportApp {
                                 </div>
 
                                 <div class="form-group">
-                                    <label for="tab4-inst-shift">${this.t('lblInstShift')} <span style="color:#dc2626;">*</span></label>
+                                    <label for="tab4-inst-shift">${this.t('lblInstShift')} <span style="color:var(--text-danger);">*</span></label>
                                     <select id="tab4-inst-shift" class="form-control" data-change="tab4-preview">
                                         <option value="S1">${this.escapeHtml(isAr ? '🌅 الفترة الصباحية (الأولى) - خفيف (1-10 ذكور / 1-9 إناث) أو ثقيل/باص (1-12) أو دراجة إدارة (1-13)' : '🌅 Morning Shift (1st) - Light (1-10 M / 1-9 F) | Heavy/Bus (1-12) | MC HQ (1-13)')}</option>
                                         <option value="S2">${this.escapeHtml(isAr ? '🌇 الفترة المسائية (الثانية) - خفيف (11-20 ذكور / 11-19 إناث) أو ثقيل/باص (13-24) أو دراجة إدارة (14-26)' : '🌇 Evening Shift (2nd) - Light (11-20 M / 11-19 F) | Heavy/Bus (13-24) | MC HQ (14-26)')}</option>
@@ -3873,11 +3873,11 @@ class SDIReportApp {
                             </div>
 
                             <!-- شريط المعاينة وزر الحفظ -->
-                            <div style="display: flex; justify-content: space-between; align-items: center; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 12px 16px; flex-wrap: wrap; gap: 10px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; background: var(--bg-muted); border: 1px solid #bbf7d0; border-radius: 8px; padding: 12px 16px; flex-wrap: wrap; gap: 10px;">
                                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                                    <span style="font-size: 13px; font-weight: 800; color: #166534;">${this.t('lblShiftCodePreview')}</span>
+                                    <span style="font-size: 13px; font-weight: 800; color:var(--text-success);">${this.t('lblShiftCodePreview')}</span>
                                     <span id="tab4-preview-code" class="smart-code-badge">LMFM-S1</span>
-                                    <span id="tab4-preview-desc" style="font-size: 12.5px; color: #15803d; font-weight: 600;">
+                                    <span id="tab4-preview-desc" style="font-size: 12.5px; color:var(--text-success); font-weight: 600;">
                                         ${this.escapeHtml(isAr ? 'الحصص المعتمدة: 1 إلى 10 (10 حصص يومياً | السعة الكلية 20 حصة)' : 'Approved slots: 1 to 10 (10 slots daily | 20 capacity)')}
                                     </span>
                                 </div>
@@ -3895,7 +3895,7 @@ class SDIReportApp {
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
                         <div>
                             <strong style="font-size: 15px; color: var(--text-main);">👥 ${this.escapeHtml(isAr ? 'الكادر التدريبي المسجل' : 'Registered Instructors')} (${this.escapeHtml(totalInsts)} ${this.escapeHtml(isAr ? 'مدرب ومساعد ومشرف' : 'instructors, assistants & supervisors')}):</strong>
-                            <span style="font-size: 12px; color: #64748b; ${isAr ? 'margin-right: 8px;' : 'margin-left: 8px;'}">(${this.escapeHtml(isAr ? 'خفيف: ذكور 10 حصص (20 سعة) وإناث 9 حصص (18 سعة) | ثقيل وباص 12 حصة (24 سعة) | دراجة 13 حصة (26 سعة) | مساعد ومشرف جدول مرن' : 'Light: Male 10 slots (20 cap), Female 9 slots (18 cap) | Heavy & Bus 12 slots (24 cap) | MC 13 slots (26 cap) | Flexible Ast/Sup')})</span>
+                            <span style="font-size: 12px; color:var(--text-muted); ${isAr ? 'margin-right: 8px;' : 'margin-left: 8px;'}">(${this.escapeHtml(isAr ? 'خفيف: ذكور 10 حصص (20 سعة) وإناث 9 حصص (18 سعة) | ثقيل وباص 12 حصة (24 سعة) | دراجة 13 حصة (26 سعة) | مساعد ومشرف جدول مرن' : 'Light: Male 10 slots (20 cap), Female 9 slots (18 cap) | Heavy & Bus 12 slots (24 cap) | MC 13 slots (26 cap) | Flexible Ast/Sup')})</span>
                         </div>
                         <div style="display: flex; gap: 10px; align-items: center;">
                             <span class="shift-badge-morning">🌅 ${this.escapeHtml(isAr ? 'الصباحي' : 'Morning')}: ${this.escapeHtml(morningCount)}</span>
@@ -4876,19 +4876,19 @@ class SDIReportApp {
         const isAr = this.lang === 'ar';
         const items = violations.map(v => `
             <li style="margin-bottom: 8px; display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.5;">
-                <span style="color: #dc2626; font-size: 16px; flex-shrink: 0; line-height: 1;">🚫</span>
-                <span style="color: #7f1d1d;"><strong>${this.escapeHtml(isAr ? v.messageAr : v.messageEn)}</strong></span>
+                <span style="color:var(--text-danger); font-size: 16px; flex-shrink: 0; line-height: 1;">🚫</span>
+                <span style="color: var(--text-danger);"><strong>${this.escapeHtml(isAr ? v.messageAr : v.messageEn)}</strong></span>
             </li>`).join('');
         return `
-            <div style="background: #fef2f2; border: 2px solid #dc2626; border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(239,68,68,0.12);">
+            <div style="background: var(--bg-surface); border: 2px solid #dc2626; border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(239,68,68,0.12);">
                 <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid #fecaca; padding-bottom: 10px;">
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <span style="font-size: 26px;">⚠️</span>
                         <div>
-                            <strong style="color: #991b1b; font-size: 15px; display: block;">
+                            <strong style="color:var(--text-danger); font-size: 15px; display: block;">
                                 ${isAr ? `مخالفة حد الحصتين: طالب له 3 حصص أو أكثر في اليوم الواحد - [${violations.length} مخالفة]` : `Daily-limit violation: student with 3+ sessions in one day - [${violations.length}]`}
                             </strong>
-                            <span style="font-size: 12px; color: #b91c1c;">
+                            <span style="font-size: 12px; color: var(--text-danger);">
                                 ${this.escapeHtml(isAr
                                     ? 'المسموح حصتان فقط في اليوم. الحصص الزائدة باقية كما هي دون حذف، ويجب مراجعة كل مخالفة وتصحيحها في المصدر.'
                                     : 'Maximum 2 sessions per day. Excess sessions are kept as-is (not deleted); review and correct each violation at the source.')}
@@ -4919,8 +4919,8 @@ class SDIReportApp {
                     <div class="file-card-header">
                         <span class="file-num">1</span>
                         <div>
-                            <strong style="color: #09296b; font-size: 14px;">${this.escapeHtml(isAr ? 'جدول الإتاحة المعتمد (Availability)' : 'Instructor Availability')}</strong>
-                            <span class="file-sub" style="display: block; font-size: 11px; color: #64748b;">${this.escapeHtml(isAr ? 'الجدول الأسبوعي المعتمد لفترات وحصص المدربين' : 'Official weekly schedule & shifts')}</span>
+                            <strong style="color:var(--text-accent); font-size: 14px;">${this.escapeHtml(isAr ? 'جدول الإتاحة المعتمد (Availability)' : 'Instructor Availability')}</strong>
+                            <span class="file-sub" style="display: block; font-size: 11px; color:var(--text-muted);">${this.escapeHtml(isAr ? 'الجدول الأسبوعي المعتمد لفترات وحصص المدربين' : 'Official weekly schedule & shifts')}</span>
                         </div>
                     </div>
                     <div class="file-name-pill">📄 ${this.escapeHtml(this.activeFileName)}</div>
@@ -4937,7 +4937,7 @@ class SDIReportApp {
                 <div class="dual-connector">
                     <span class="connector-icon">⚡</span>
                     <span class="connector-text" style="font-weight: 800; font-size: 11px;">${this.escapeHtml(isAr ? 'المطابقة والمنطق الذكي' : 'Smart Matching & Logic')}</span>
-                    <span style="font-size: 10px; color: #64748b;">Fixed • Y / R • Double D</span>
+                    <span style="font-size: 10px; color:var(--text-muted);">Fixed • Y / R • Double D</span>
                 </div>
 
                 <!-- الملف الثاني: خطة اليوم الفعلية -->
@@ -4945,8 +4945,8 @@ class SDIReportApp {
                     <div class="file-card-header">
                         <span class="file-num">2</span>
                         <div>
-                            <strong style="color: #c2410c; font-size: 14px;">${this.escapeHtml(isAr ? 'خطة اليوم الفعلية (Instructor Day Plan)' : 'Instructor Day Plan')}</strong>
-                            <span class="file-sub" style="display: block; font-size: 11px; color: #64748b;">${this.escapeHtml(isAr ? 'كشف الحصص اليومية المسجلة وتوزيع الساحة والشارع' : 'Daily sessions, Yard & Road distribution')}</span>
+                            <strong style="color:var(--text-orange-accent); font-size: 14px;">${this.escapeHtml(isAr ? 'خطة اليوم الفعلية (Instructor Day Plan)' : 'Instructor Day Plan')}</strong>
+                            <span class="file-sub" style="display: block; font-size: 11px; color:var(--text-muted);">${this.escapeHtml(isAr ? 'كشف الحصص اليومية المسجلة وتوزيع الساحة والشارع' : 'Daily sessions, Yard & Road distribution')}</span>
                         </div>
                     </div>
                     <div class="file-name-pill">📋 ${this.escapeHtml(this.dayPlanFileName)}</div>
@@ -4971,7 +4971,7 @@ class SDIReportApp {
                     <h3 style="font-size: 19px; font-weight: 800; color: var(--text-main); margin-bottom: 8px;">
                         ${this.escapeHtml(isAr ? 'لم يتم رفع ملف خطة اليوم (Instructor Day Plan) بعد' : 'No Instructor Day Plan Uploaded Yet')}
                     </h3>
-                    <p style="font-size: 14px; color: #64748b; max-width: 620px; margin: 0 auto 24px; line-height: 1.6;">
+                    <p style="font-size: 14px; color:var(--text-muted); max-width: 620px; margin: 0 auto 24px; line-height: 1.6;">
                         ${this.escapeHtml(isAr 
                             ? 'قم برفع ملف خطة اليوم لمقارنة الحصص الفعلية مع جدول الإتاحة المعتمد، ورصد الحصص المضافة يدوياً (Fixed) التي تسبب تعارضات، وتتبع مكان التدريب: ساحة (Y) أو شارع (R).'
                             : 'Upload the Instructor Day Plan file to match daily sessions against official availability, detect manual bookings causing conflicts, and track Yard (Y) vs Road (R) training distribution.')}
@@ -5025,34 +5025,34 @@ class SDIReportApp {
                 <div class="comparison-kpi-card">
                     <div class="comparison-kpi-icon" style="background: #ecfdf5; color: #047857;">✅</div>
                     <div>
-                        <div class="comparison-kpi-num" style="color: #047857;">${this.escapeHtml(stats.matchedSessions)}</div>
+                        <div class="comparison-kpi-num" style="color: #16a34a;">${this.escapeHtml(stats.matchedSessions)}</div>
                         <div class="comparison-kpi-label">${this.t('kpiMatched')}</div>
                     </div>
                 </div>
 
-                <div class="comparison-kpi-card" style="border-color: #fdba74; background: #fffaf5;">
+                <div class="comparison-kpi-card" style="border-color: #fdba74; background: var(--bg-surface);">
                     <div class="comparison-kpi-icon" style="background: #fff7ed; color: #c2410c;">⚠️</div>
                     <div>
-                        <div class="comparison-kpi-num" style="color: #c2410c;">${this.escapeHtml(stats.manualExtraSessions)}</div>
+                        <div class="comparison-kpi-num" style="color:var(--text-orange-accent);">${this.escapeHtml(stats.manualExtraSessions)}</div>
                         <div class="comparison-kpi-label">
                             ${this.t('kpiManualExtra')}
-                            <span style="font-size: 10px; color: #c2410c; display: block;">${this.escapeHtml(isAr ? '(خارج جدول الإتاحة)' : '(Outside Availability)')}</span>
+                            <span style="font-size: 10px; color:var(--text-orange-accent); display: block;">${this.escapeHtml(isAr ? '(خارج جدول الإتاحة)' : '(Outside Availability)')}</span>
                         </div>
                     </div>
                 </div>
 
                 <div class="comparison-kpi-card">
-                    <div class="comparison-kpi-icon" style="background: #f8fafc; color: #475569;">ℹ️</div>
+                    <div class="comparison-kpi-icon" style="background: #f8fafc; color:var(--text-secondary);">ℹ️</div>
                     <div>
-                        <div class="comparison-kpi-num" style="color: #475569;">${this.escapeHtml(stats.notInPlanSessions)}</div>
+                        <div class="comparison-kpi-num" style="color:var(--text-secondary);">${this.escapeHtml(stats.notInPlanSessions)}</div>
                         <div class="comparison-kpi-label">${this.t('kpiMissingInPlan')}</div>
                     </div>
                 </div>
 
                 <div class="comparison-kpi-card">
-                    <div class="comparison-kpi-icon" style="background: #fef3c7; color: #b45309;">🅿️</div>
+                    <div class="comparison-kpi-icon" style="background: #fef3c7; color:#92400e;">🅿️</div>
                     <div>
-                        <div class="comparison-kpi-num" style="color: #b45309;">${this.escapeHtml(stats.yardSessions)} <span style="font-size: 13px; font-weight: 600;">(${this.escapeHtml(stats.yardRate)}%)</span></div>
+                        <div class="comparison-kpi-num" style="color:var(--text-orange-accent);">${this.escapeHtml(stats.yardSessions)} <span style="font-size: 13px; font-weight: 600;">(${this.escapeHtml(stats.yardRate)}%)</span></div>
                         <div class="comparison-kpi-label">${this.t('kpiYardSessions')}</div>
                     </div>
                 </div>
@@ -5060,19 +5060,19 @@ class SDIReportApp {
                 <div class="comparison-kpi-card">
                     <div class="comparison-kpi-icon" style="background: #e0f2fe; color: #0369a1;">🛣️</div>
                     <div>
-                        <div class="comparison-kpi-num" style="color: #0369a1;">${this.escapeHtml(stats.roadSessions)} <span style="font-size: 13px; font-weight: 600;">(${this.escapeHtml(stats.roadRate)}%)</span></div>
+                        <div class="comparison-kpi-num" style="color:var(--text-sky);">${this.escapeHtml(stats.roadSessions)} <span style="font-size: 13px; font-weight: 600;">(${this.escapeHtml(stats.roadRate)}%)</span></div>
                         <div class="comparison-kpi-label">${this.t('kpiRoadSessions')}</div>
                     </div>
                 </div>
 
                 ${limitViolations.length > 0 ? `
-                <div class="comparison-kpi-card" style="border-color: #dc2626; background: #fff5f5;">
-                    <div class="comparison-kpi-icon" style="background: #fee2e2; color: #dc2626;">🚫</div>
+                <div class="comparison-kpi-card" style="border-color:var(--text-danger); background: var(--bg-surface);">
+                    <div class="comparison-kpi-icon" style="background: #fee2e2; color:var(--text-danger);">🚫</div>
                     <div>
-                        <div class="comparison-kpi-num" style="color: #dc2626;">${limitViolations.length}</div>
+                        <div class="comparison-kpi-num" style="color:var(--text-danger);">${limitViolations.length}</div>
                         <div class="comparison-kpi-label">
                             ${isAr ? 'مخالفات 3+ حصص/يوم' : '3+ sessions/day violations'}
-                            <span style="font-size: 10px; color: #991b1b; display: block;">${isAr ? '(تبقى الحصص وتُراجَع)' : '(kept, review)'}</span>
+                            <span style="font-size: 10px; color:var(--text-danger); display: block;">${isAr ? '(تبقى الحصص وتُراجَع)' : '(kept, review)'}</span>
                         </div>
                     </div>
                 </div>
@@ -5089,13 +5089,13 @@ class SDIReportApp {
 
         // شريط أدوات المقارنة
         const toolbarHtml = `
-            <div style="background: #f8fafc; border: 1px solid var(--border-color); border-radius: 10px; padding: 12px 16px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+            <div style="background: var(--bg-muted); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px 16px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                     <span style="font-size: 12px; font-weight: 800; color: var(--text-secondary);">🔍 ${this.escapeHtml(isAr ? 'تصفية الحصص:' : 'Filter:')}</span>
                     <button class="period-filter-btn ${this.escapeHtml(this.comparisonFilterStatus === 'all' ? 'active' : '')}" data-action="set-comparison-filter" data-value="all">
                         ${this.t('filterAllComparison')} (${this.escapeHtml(stats.totalPlanSessions)})
                     </button>
-                    <button class="period-filter-btn ${this.escapeHtml(this.comparisonFilterStatus === 'extra' ? 'active' : '')}" data-action="set-comparison-filter" data-value="extra" style="${this.escapeHtml(stats.manualExtraSessions > 0 ? 'border-color: #c2410c; font-weight: 800;' : '')}">
+                    <button class="period-filter-btn ${this.escapeHtml(this.comparisonFilterStatus === 'extra' ? 'active' : '')}" data-action="set-comparison-filter" data-value="extra" style="${this.escapeHtml(stats.manualExtraSessions > 0 ? 'border-color:var(--text-orange-accent); font-weight: 800;' : '')}">
                         ⚠️ ${this.t('filterExtraOnly')} (${this.escapeHtml(stats.manualExtraSessions)})
                     </button>
                     <button class="period-filter-btn ${this.escapeHtml(this.comparisonFilterStatus === 'matching' ? 'active' : '')}" data-action="set-comparison-filter" data-value="matching">
@@ -5157,40 +5157,40 @@ class SDIReportApp {
                 } else if (s.isDouble) {
                     typeBadge = `<span class="badge-double">⚡ ${this.t('badgeDouble')}</span>`;
                 } else {
-                    typeBadge = `<span class="badge-free" style="border:none; color:#475569;">👤 ${this.t('badgeRegular')}</span>`;
+                    typeBadge = `<span class="badge-free" style="border:none; color:var(--text-secondary);">👤 ${this.t('badgeRegular')}</span>`;
                 }
 
                 const availStatusBadge = s.isAvailOccupied
-                    ? `<span style="color:#047857; font-weight:700;">🔒 ${this.t('badgeOccupied')}</span>`
-                    : `<span style="color:#64748b;">✨ ${this.t('badgeEmpty')}</span>`;
+                    ? `<span style="color:var(--text-success); font-weight:700;">🔒 ${this.t('badgeOccupied')}</span>`
+                    : `<span style="color:var(--text-muted);">✨ ${this.t('badgeEmpty')}</span>`;
 
                 const planStatusBadge = s.isPlanOccupied
-                    ? `<span style="color:#0369a1; font-weight:700;">🔒 ${this.t('badgeOccupied')}</span>`
-                    : `<span style="color:#64748b;">✨ ${this.t('badgeEmpty')}</span>`;
+                    ? `<span style="color:var(--text-sky); font-weight:700;">🔒 ${this.t('badgeOccupied')}</span>`
+                    : `<span style="color:var(--text-muted);">✨ ${this.t('badgeEmpty')}</span>`;
 
                 rowsHtml += `
                     <tr class="${this.escapeHtml(rowClass)}">
                         <td style="font-weight: 800; color: var(--text-main); font-size: 13px;">
                             ${this.t('slotTitle')} ${this.escapeHtml(s.slot)}
-                            <span style="font-size: 11px; color: #64748b; display: block; font-weight: 600; direction: ltr;">${this.escapeHtml(s.time)}</span>
+                            <span style="font-size: 11px; color:var(--text-muted); display: block; font-weight: 600; direction: ltr;">${this.escapeHtml(s.time)}</span>
                         </td>
                         <td>${availStatusBadge}</td>
                         <td>${planStatusBadge}</td>
-                        <td style="font-weight: 700; color: #0f172a;">
+                        <td style="font-weight: 700; color:var(--text-main);">
                             ${s.hasDualStudents && s.student2Name ? `
                                 <div style="line-height: 1.35;">
-                                    <div>👤 1: ${s.studentName || '-'} ${s.studentId ? `<span style="font-size: 10px; color: #64748b; font-family: monospace;">(#${s.studentId})</span>` : ''}</div>
-                                    <div style="color: #15803d; margin-top: 3px;">👥 2: ${s.student2Name} ${s.student2Id ? `<span style="font-size: 10px; color: #166534; font-family: monospace;">(#${s.student2Id})</span>` : ''}</div>
+                                    <div>👤 1: ${s.studentName || '-'} ${s.studentId ? `<span style="font-size: 10px; color:var(--text-muted); font-family: monospace;">(#${s.studentId})</span>` : ''}</div>
+                                    <div style="color:var(--text-success); margin-top: 3px;">👥 2: ${s.student2Name} ${s.student2Id ? `<span style="font-size: 10px; color:var(--text-success); font-family: monospace;">(#${s.student2Id})</span>` : ''}</div>
                                     <span class="badge-dual-students" style="display:inline-block; margin-top:3px; font-size:10px; padding: 2px 6px;">👥 ${isAr ? 'دمج طالبين بالساحة (Y)' : '2 Students in Yard (Y)'}</span>
                                 </div>
                             ` : `
                                 ${s.studentName || '-'}
-                                ${s.studentId ? `<span style="font-size: 10.5px; color: #64748b; display: block; font-family: monospace;">#${s.studentId}</span>` : ''}
+                                ${s.studentId ? `<span style="font-size: 10.5px; color:var(--text-muted); display: block; font-family: monospace;">#${s.studentId}</span>` : ''}
                             `}
                         </td>
-                        <td style="font-family: monospace; font-weight: 800; color: #09296b;">
+                        <td style="font-family: monospace; font-weight: 800; color:var(--text-accent);">
                             ${this.escapeHtml(s.course || '-')}
-                            ${s.hasDualStudents && s.student2Course ? `<div style="font-size: 10.5px; color: #166534; font-weight: 600;">+ ${s.student2Course}</div>` : ''}
+                            ${s.hasDualStudents && s.student2Course ? `<div style="font-size: 10.5px; color:var(--text-success); font-weight: 600;">+ ${s.student2Course}</div>` : ''}
                         </td>
                         <td>${locBadge}</td>
                         <td>${typeBadge}</td>
@@ -5207,7 +5207,7 @@ class SDIReportApp {
             if (visibleSlots.length === 0) {
                 rowsHtml = `
                     <tr>
-                        <td colspan="9" style="text-align: center; color: #64748b; padding: 20px;">
+                        <td colspan="9" style="text-align: center; color:var(--text-muted); padding: 20px;">
                             ${this.escapeHtml(isAr ? 'لا توجد حصص تطابق التصفية الحالية لهذا المدرب.' : 'No slots match the current filter for this instructor.')}
                         </td>
                     </tr>
@@ -5254,10 +5254,10 @@ class SDIReportApp {
         });
 
         container.innerHTML = `
-            <div class="no-print" style="background: white; padding: 12px 18px; border-radius: 8px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,0.08); flex-wrap: wrap; gap: 10px;">
+            <div class="no-print" style="background: var(--bg-surface); padding: 12px 18px; border-radius: 8px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,0.08); flex-wrap: wrap; gap: 10px;">
                 <div>
-                    <strong style="color: #0f172a; font-size: 15px;">🔍 ${this.t('comparisonTitle')}</strong>
-                    <div style="font-size: 12px; color: #64748b;">${this.t('comparisonSub')}</div>
+                    <strong style="color:var(--text-main); font-size: 15px;">🔍 ${this.t('comparisonTitle')}</strong>
+                    <div style="font-size: 12px; color:var(--text-muted);">${this.t('comparisonSub')}</div>
                 </div>
                 <div style="display: flex; gap: 8px;">
                     <button class="btn btn-primary btn-sm" data-action="upload-dayplan">
@@ -5375,7 +5375,7 @@ class SDIReportApp {
                 <div style="background:#f0fdfa;border:2px dashed #0f766e;border-radius:12px;padding:22px;text-align:center;margin-bottom:20px;">
                     <div style="font-size:34px;">🧩</div>
                     <h3 style="margin:6px 0;">${this.escapeHtml(isAr ? 'المقارنة الثلاثية بانتظار تقرير Free Slots' : 'Three-way comparison awaits Free Slots')}</h3>
-                    <p style="color:#475569;">${this.escapeHtml(isAr ? 'ارفع تقرير Instructor availability - Free Slots لمقارنة رقم الطالب بنفس المدرب والتاريخ والحصة مع Availability وDay Plan.' : 'Upload the Free Slots report to compare student IDs by instructor, exact date and slot.')}</p>
+                    <p style="color:var(--text-secondary);">${this.escapeHtml(isAr ? 'ارفع تقرير Instructor availability - Free Slots لمقارنة رقم الطالب بنفس المدرب والتاريخ والحصة مع Availability وDay Plan.' : 'Upload the Free Slots report to compare student IDs by instructor, exact date and slot.')}</p>
                     <button class="btn btn-success" data-action="upload-free-slots">🧩 ${this.escapeHtml(isAr ? 'رفع Free Slots' : 'Upload Free Slots')}</button>
                 </div>`;
         }
@@ -5383,12 +5383,12 @@ class SDIReportApp {
         const result = SDIThreeWayComparison.compare(this.instructors, this.dayPlanData, this.freeSlotsData);
         const s = result.overlapStats;
         const cards = [
-            ['✅', isAr ? 'مؤكدة ثلاثيًا' : 'Confirmed', s.CONFIRMED_ALL_THREE || 0, '#047857'],
-            ['🧩', isAr ? 'Free Slots فقط (مشغولة)' : 'Free Slots only', s.FREE_ONLY_MANUAL_OR_STOPPED || 0, '#0f766e'],
+            ['✅', isAr ? 'مؤكدة ثلاثيًا' : 'Confirmed', s.CONFIRMED_ALL_THREE || 0, '#16a34a'],
+            ['🧩', isAr ? 'Free Slots فقط (مشغولة)' : 'Free Slots only', s.FREE_ONLY_MANUAL_OR_STOPPED || 0, '#0d9488'],
             ['📋', isAr ? 'Day Plan + Free Slots' : 'Day Plan + Free Slots', s.DAY_PLAN_FREE_MATCH_AV_MISSING || 0, '#2563eb'],
             ['⚠️', isAr ? 'أخطاء تحتاج مراجعة' : 'Errors', result.overlapErrors, '#dc2626'],
-            ['⬜', isAr ? 'خالية نهائيًا' : 'Finally free', s.ALL_EMPTY_FREE || 0, '#64748b'],
-            ['🔢', isAr ? 'خلايا المدربين المشتركين' : 'Overlap cells', result.overlapCells, '#09296b'],
+            ['⬜', isAr ? 'خالية نهائيًا' : 'Finally free', s.ALL_EMPTY_FREE || 0, '#7c8da6'],
+            ['🔢', isAr ? 'خلايا المدربين المشتركين' : 'Overlap cells', result.overlapCells, '#2563eb'],
             ['🚫', isAr ? 'مخالفات 3+ حصص/يوم' : '3+ sessions/day', (result.dailyLimitViolations || []).length, '#dc2626']
         ];
         const cardsHtml = cards.map(([icon, label, num, color]) => `
@@ -5406,12 +5406,12 @@ class SDIReportApp {
         }
         const visible = rows.slice(0, 500);
         const rowsHtml = visible.map(r => `
-            <tr style="${this.escapeHtml(r.isError ? 'background:#fef2f2;' : '')}">
+            <tr style="${this.escapeHtml(r.isError ? 'background:rgba(220,38,38,0.10);' : '')}">
                 <td>${this.escapeHtml(r.date)}<br><small>${this.escapeHtml(r.day)}</small></td>
                 <td><strong>${this.escapeHtml(r.instructorName)}</strong><br><small>#${this.escapeHtml(r.instructorId)}</small></td>
                 <td>${this.escapeHtml(r.slot)}<br><small>${this.escapeHtml(r.time)}</small></td>
                 <td>${this.escapeHtml(r.availability || (r.futureAvailability ? `(${r.futureAvailability} لاحقًا)` : '—'))}</td>
-                <td>${r.hasDayPlan ? this.escapeHtml(r.dayPlan || '—') : `<span style="color:#64748b;">${isAr ? 'لا يوجد تقرير' : 'No report'}</span>`}</td>
+                <td>${r.hasDayPlan ? this.escapeHtml(r.dayPlan || '—') : `<span style="color:var(--text-muted);">${isAr ? 'لا يوجد تقرير' : 'No report'}</span>`}</td>
                 <td>${this.escapeHtml(r.freeSlots || '—')}</td>
                 <td>${this.escapeHtml(isAr ? r.classificationAr : r.classificationEn)}</td>
             </tr>`).join('');
@@ -5425,7 +5425,7 @@ class SDIReportApp {
                 <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;">
                     <div>
                         <h3 style="margin:0;color:#0f766e;">🧩 ${this.escapeHtml(isAr ? 'المقارنة الثلاثية: Availability + Day Plan + Free Slots' : 'Three-way comparison')}</h3>
-                        <div style="font-size:12px;color:#64748b;margin-top:4px;">
+                        <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">
                             ${this.escapeHtml(this.freeSlotsFileName)} |
                             ${this.escapeHtml(isAr ? 'تواريخ Day Plan' : 'Day Plan dates')}: ${this.escapeHtml(result.dayPlanDates.join(', ') || '—')} |
                             ${this.escapeHtml(isAr ? 'الاختلاف خطأ فقط في نفس التاريخ والحصة' : 'Mismatch is an error only on the same date/slot')}
@@ -5442,7 +5442,7 @@ class SDIReportApp {
                     <select class="form-control" style="width:auto;" data-change="threeway-date">${dateOptions}</select>
                     ${[['exceptions', isAr ? 'الاستثناءات' : 'Exceptions'], ['errors', isAr ? 'الأخطاء فقط' : 'Errors only'], ['all', isAr ? 'الكل' : 'All']].map(([v, label]) =>
                         `<button class="period-filter-btn ${this.threeWayFilter === v ? 'active' : ''}" data-action="set-threeway-filter" data-value="${this.escapeHtml(v)}">${label}</button>`).join('')}
-                    <span style="font-size:12px;color:#64748b;">${isAr ? `عرض ${visible.length} من ${rows.length}` : `Showing ${visible.length} of ${rows.length}`}</span>
+                    <span style="font-size:12px;color:var(--text-muted);">${isAr ? `عرض ${visible.length} من ${rows.length}` : `Showing ${visible.length} of ${rows.length}`}</span>
                 </div>
                 <div style="overflow-x:auto;">
                     <table class="comparison-table">
@@ -5451,7 +5451,7 @@ class SDIReportApp {
                             <th>${this.escapeHtml(isAr ? 'الحصة' : 'Slot')}</th><th>Availability</th><th>Day Plan</th>
                             <th>Free Slots</th><th>${this.escapeHtml(isAr ? 'التصنيف النهائي' : 'Classification')}</th>
                         </tr></thead>
-                        <tbody>${rowsHtml || `<tr><td colspan="7" style="text-align:center;padding:20px;color:#64748b;">${isAr ? 'لا توجد نتائج مطابقة للتصفية.' : 'No matching rows.'}</td></tr>`}</tbody>
+                        <tbody>${rowsHtml || `<tr><td colspan="7" style="text-align:center;padding:20px;color:var(--text-muted);">${isAr ? 'لا توجد نتائج مطابقة للتصفية.' : 'No matching rows.'}</td></tr>`}</tbody>
                     </table>
                 </div>
             </section>`;
@@ -6092,7 +6092,7 @@ class SDIReportApp {
                 <label>${isAr ? 'تأكيد كلمة المرور الجديدة' : 'Confirm new password'}
                     <input type="password" id="pw-confirm" class="form-control" autocomplete="new-password"></label>
             </div>
-            <p style="font-size:13px;color:#64748b;">${isAr
+            <p style="font-size:13px;color:var(--text-muted);">${isAr
                 ? 'بعد التغيير تُلغى جلساتك على الأجهزة الأخرى وتبقى جلستك هنا.'
                 : 'Other sessions are revoked; this session stays signed in.'}</p>
             <button class="btn btn-primary" data-action="password-change-submit">${isAr ? 'حفظ كلمة المرور' : 'Save password'}</button>`;
@@ -6174,7 +6174,7 @@ class SDIReportApp {
                     <select id="new-user-role" class="form-control">${roleOptions('viewer')}</select></label>
                 <button class="btn btn-success" data-action="user-create">${isAr ? 'إضافة' : 'Add'}</button>
             </div>
-            <p style="font-size:13px;color:#64748b;">${isAr
+            <p style="font-size:13px;color:var(--text-muted);">${isAr
                 ? 'المدير: كل شيء + إدارة المستخدمين والمسح الكلي. المحرر: رفع وتعديل وطباعة دون مسح كلي. المشاهد: عرض وبحث وطباعة فقط. تغيير كلمة المرور أو الصلاحية أو التعطيل يلغي جلسات المستخدم فورًا.'
                 : 'Admin: everything incl. user management and full wipe. Editor: upload/edit/print, no full wipe. Viewer: view/search/print only. Password, role, or disable changes revoke sessions immediately.'}</p>`;
     }
@@ -6621,7 +6621,7 @@ class SDIReportApp {
         return `
         <section class="student-search-card no-print" role="region" aria-label="${this.escapeHtml(this.t('studentSearchTitle'))}">
             <h3 style="margin:0;">🔎 ${this.escapeHtml(this.t('studentSearchTitle'))}</h3>
-            <p style="font-size:12.5px;color:#475569;margin-top:4px;">${this.escapeHtml(this.t('studentSearchHint'))}</p>
+            <p style="font-size:12.5px;color:var(--text-secondary);margin-top:4px;">${this.escapeHtml(this.t('studentSearchHint'))}</p>
             <form class="student-search-form" data-form="student-search">
                 <div class="form-group">
                     <label for="student-search-input">${this.escapeHtml(this.t('studentSearchLabel'))}</label>
