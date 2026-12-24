@@ -13,7 +13,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;700&display=swap" rel="stylesheet">
 
     <!-- تنسيقات التقارير الرسمية -->
-    <link rel="stylesheet" href="css/style.css?v=20261224c">
+    <link rel="stylesheet" href="css/style.css?v=20261224d">
 </head>
 <body>
     <a class="skip-link no-print" href="#main-content" data-i18n="ariaSkipToContent">تخطَّ إلى المحتوى الرئيسي</a>
@@ -39,7 +39,7 @@
                 </div>
 
                 <!-- أزرار رفع وتحليل الملفات المباشرة -->
-                <div style="display: flex; gap: 8px;">
+                <div class="share-url-row">
                     <button class="btn btn-primary" data-action="upload-availability" title="رفع ملف جدول الإتاحة المعتمد (Instructor Availability) PDF أو Excel">
                         <span>📤</span> <span data-i18n="btnUploadAvailability">رفع جدول الإتاحة (Availability)</span>
                     </button>
@@ -95,7 +95,7 @@
                 <button class="tab-btn" data-tab="coding" data-action="switch-tab" data-tab-target="coding" id="tab-btn-coding" role="tab" aria-selected="false" aria-controls="view-coding" tabindex="-1">
                     <span>📝</span> <span data-i18n="tabCoding">4. نموذج تسجيل وتكويد المدربين</span>
                 </button>
-                <button class="tab-btn" data-tab="comparison" data-action="switch-tab" data-tab-target="comparison" id="tab-btn-comparison" role="tab" aria-selected="false" aria-controls="view-comparison" tabindex="-1" style="position: relative;">
+                <button class="tab-btn" data-tab="comparison" data-action="switch-tab" data-tab-target="comparison" id="tab-btn-comparison" role="tab" aria-selected="false" aria-controls="view-comparison" tabindex="-1">
                     <span>🔍</span> <span data-i18n="tabComparison">5. المقارنة الثلاثية (Availability + Day Plan + Free Slots)</span>
                     <span id="comparison-conflicts-pill" class="badge-extra-manual" style="display: none; padding: 1px 6px; font-size: 10px; margin-right: 4px;">0</span>
                 </button>
@@ -215,13 +215,13 @@
 
     <!-- نافذة تعديل تفاصيل الحصة (مكان التدريب، الكورس، الطالب، الحصة المزدوجة) -->
     <div id="slot-details-modal" class="sdi-modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="slot-modal-title">
-        <div class="sdi-modal-card" style="max-width: 480px;">
+        <div class="sdi-modal-card modal-md">
             <div class="sdi-modal-header">
                 <div>
-                    <h3 id="slot-modal-title" style="font-size: 16px; font-weight: 800; margin: 0; color:var(--text-main);">
+                    <h3 id="slot-modal-title">
                         ⚙️ تفاصيل الحصة ومكان التدريب (Y / R)
                     </h3>
-                    <p id="slot-modal-subtitle" style="font-size: 12px; color:var(--text-muted); margin: 3px 0 0 0;">
+                    <p id="slot-modal-subtitle" class="modal-subtitle">
                         تحديد مكان التدريب (ساحة أو شارع) ونوع الحصة (عادية أو مزدوجة)
                     </p>
                 </div>
@@ -233,8 +233,8 @@
                 <input type="hidden" id="slot-modal-slot-num" value="">
                 <input type="hidden" id="slot-modal-day-key" value="">
 
-                <div class="modal-form-grid" style="grid-template-columns: 1fr 1fr;">
-                    <div class="form-group" style="grid-column: 1 / -1;">
+                <div class="modal-form-grid">
+                    <div class="form-group modal-span-full">
                         <label for="slot-modal-student-name">اسم الطالب:</label>
                         <input type="text" id="slot-modal-student-name" class="form-control" placeholder="مثال: ABDUR RAHMAN NUR NABI">
                     </div>
@@ -251,7 +251,7 @@
 
                     <!-- مكان التدريب: ساحة أو شارع -->
                     <div class="form-group">
-                        <label for="slot-modal-location"><strong>مكان التدريب:</strong> <span style="color:#ef4444;">*</span></label>
+                        <label for="slot-modal-location"><strong>مكان التدريب:</strong> <span class="required-mark">*</span></label>
                         <select id="slot-modal-location" class="form-control" data-change="slot-location">
                             <option value="Y">🅿️ ساحة / باركنج (Y - Yard)</option>
                             <option value="R">🛣️ تدريب بالشارع (R - Road)</option>
@@ -260,7 +260,7 @@
 
                     <!-- نوع الحصة: عادية أو مزدوجة -->
                     <div class="form-group">
-                        <label for="slot-modal-type"><strong>نوع الحصة:</strong> <span style="color:#ef4444;">*</span></label>
+                        <label for="slot-modal-type"><strong>نوع الحصة:</strong> <span class="required-mark">*</span></label>
                         <select id="slot-modal-type" class="form-control" data-change="slot-type">
                             <option value="R">👤 عادية (Regular - حصة واحدة)</option>
                             <option value="D">⚡ مزدوجة (Double - حصتان فقط لنفس الطالب)</option>
@@ -268,39 +268,39 @@
                     </div>
 
                     <!-- تنبيه الحصص المزدوجة (Double Classes) والحد الأقصى -->
-                    <div id="double-class-notice" style="display: none; grid-column: 1 / -1; font-size: 11.5px; color: #b45309; background: #fffbeb; padding: 8px 12px; border-radius: 6px; border: 1px solid #fde68a; line-height: 1.4;">
+                    <div id="double-class-notice" class="modal-notice modal-notice-warning" style="display: none;">
                         ⚡ <strong>قاعدة الحصص المزدوجة المعتمدة:</strong> حجز حصتين متتاليتين فقط لنفس المتدرب (هذه الحصة والتي تليها مباشرة). يُمنع إعطاء أكثر من حصتين (2 حصة) للمتدرب الواحد يومياً.
                     </div>
 
                     <!-- قسم الطالب الثاني (خاص بتدريب الساحة للدراجة النارية Y فقط) -->
-                    <div id="slot-modal-mc-second-student-section" style="display: none; grid-column: 1 / -1; background: #f0fdf4; border: 1.5px dashed #22c55e; border-radius: 8px; padding: 12px; margin-top: 4px;">
-                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                            <strong style="color: #166534; font-size: 13px;">👥 الطالب الثاني (دمج طالبين في ساحة الدراجة النارية)</strong>
-                            <span class="badge-yard" style="font-size: 10px; padding: 2px 6px;">🅿️ مسموح بالساحة فقط (Yard)</span>
+                    <div id="slot-modal-mc-second-student-section" class="modal-notice modal-notice-success" style="display: none;">
+                        <div class="modal-notice-title">
+                            <strong>👥 الطالب الثاني (دمج طالبين في ساحة الدراجة النارية)</strong>
+                            <span class="badge-yard">🅿️ مسموح بالساحة فقط (Yard)</span>
                         </div>
-                        <p style="font-size: 11px; color: #15803d; margin: 0 0 10px 0; line-height: 1.4;">
+                        <p>
                             💡 لائحة المعهد: يُسمح بتسجيل طالبين معاً في نفس الحصة للدراجة النارية أثناء تدريب الساحة (Yard). في تدريب الشارع (Road) يُسمح بطالب واحد فقط.
                         </p>
-                        <div class="modal-form-grid" style="grid-template-columns: 1fr 1fr; gap: 8px;">
-                            <div class="form-group" style="grid-column: 1 / -1;">
-                                <label for="slot-modal-student2-name" style="font-size: 11.5px;">اسم الطالب الثاني:</label>
+                        <div class="modal-form-grid" style="padding:0;">
+                            <div class="form-group modal-span-full">
+                                <label for="slot-modal-student2-name">اسم الطالب الثاني:</label>
                                 <input type="text" id="slot-modal-student2-name" class="form-control" placeholder="مثال: MOHAMMED RASHID">
                             </div>
                             <div class="form-group">
-                                <label for="slot-modal-student2-id" style="font-size: 11.5px;">رقم قيد الطالب الثاني:</label>
+                                <label for="slot-modal-student2-id">رقم قيد الطالب الثاني:</label>
                                 <input type="text" id="slot-modal-student2-id" class="form-control" placeholder="مثال: 26998877">
                             </div>
                             <div class="form-group">
-                                <label for="slot-modal-student2-course" style="font-size: 11.5px;">كود دورة الطالب الثاني:</label>
+                                <label for="slot-modal-student2-course">كود دورة الطالب الثاني:</label>
                                 <input type="text" id="slot-modal-student2-course" class="form-control" placeholder="مثال: MCFM15R">
                             </div>
                         </div>
                     </div>
 
                     <!-- حالة الحصة المثبتة يدوياً (Fixed) -->
-                    <div class="form-group" style="grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; background: var(--bg-muted); padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); margin-top: 4px;">
-                        <input type="checkbox" id="slot-modal-fixed" style="width: 18px; height: 18px; cursor: pointer;">
-                        <label for="slot-modal-fixed" style="margin: 0; font-weight: 700; color: #9a3412; cursor: pointer;">
+                    <div class="modal-notice modal-fixed-row">
+                        <input type="checkbox" id="slot-modal-fixed">
+                        <label for="slot-modal-fixed">
                             📌 حصة مثبتة يدوياً (Fixed - مدرجة بالخطة اليومية دون الإتاحة)
                         </label>
                     </div>
@@ -316,8 +316,8 @@
 
     <!-- طبقة السحب والإفلات للتحليل الفوري في نفس الوقت -->
     <div id="drag-drop-overlay" class="drag-drop-overlay" style="display: none;" data-overlay-self-close="1" role="status" aria-live="polite">
-        <div class="drag-drop-modal" style="position: relative;">
-            <button type="button" class="modal-close-btn" aria-label="إغلاق" data-i18n-aria-label="ariaClose" style="position: absolute; top: 12px; left: 16px; font-size: 20px;" data-action="close-overlay" data-overlay-id="drag-drop-overlay">&times;</button>
+        <div class="drag-drop-modal">
+            <button type="button" class="modal-close-btn" aria-label="إغلاق" data-i18n-aria-label="ariaClose" data-action="close-overlay" data-overlay-id="drag-drop-overlay">&times;</button>
             <div class="drag-icon-pulse">📥</div>
             <h2 data-i18n="dragTitle">أفلت ملف التدريب هنا للتحليل الفوري في نفس الوقت</h2>
             <p data-i18n="dragSub">يدعم ملفات معهد الشارقة للسياقة بصيغة PDF أو Excel (.xlsx, .xls, .csv)</p>
@@ -327,8 +327,8 @@
 
     <!-- مؤشر التحليل اللحظي (Loading Spinner Modal) -->
     <div id="parsing-loading-modal" class="parsing-loading-modal" style="display: none;" data-overlay-self-close="1" role="status" aria-live="polite">
-        <div class="parsing-loading-box" style="position: relative;">
-            <button type="button" class="modal-close-btn" aria-label="إغلاق" data-i18n-aria-label="ariaClose" style="position: absolute; top: 12px; left: 16px; font-size: 18px;" data-action="close-overlay" data-overlay-id="parsing-loading-modal">&times;</button>
+        <div class="parsing-loading-box">
+            <button type="button" class="modal-close-btn" aria-label="إغلاق" data-i18n-aria-label="ariaClose" data-action="close-overlay" data-overlay-id="parsing-loading-modal">&times;</button>
             <div class="sdi-spinner"></div>
             <h3 id="parsing-loading-title" data-i18n="loadingTitle">جاري تحليل الملف في نفس الوقت...</h3>
             <p id="parsing-loading-desc" data-i18n="loadingSub">يتم الآن فك وتجميع بيانات الحصص والجداول التدريبية تلقائياً</p>
@@ -337,13 +337,13 @@
 
     <!-- ================= نموذج تسجيل وتكويد المدرب (Instructor Registration & Coding Modal) ================= -->
     <div id="instructor-coding-modal" class="sdi-modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-        <div class="sdi-modal-card">
+        <div class="sdi-modal-card modal-md">
             <div class="sdi-modal-header">
                 <div>
-                    <h3 id="modal-title" style="font-size: 16px; font-weight: 800; margin: 0; color:var(--text-main);" data-i18n="modalInstructorTitle">
+                    <h3 id="modal-title" data-i18n="modalInstructorTitle">
                         📝 نموذج تسجيل وتكويد المدرب - SDI
                     </h3>
-                    <p style="font-size: 12px; color:var(--text-muted); margin: 3px 0 0 0;" data-i18n="modalInstructorSub">
+                    <p class="modal-subtitle" data-i18n="modalInstructorSub">
                         تسجيل وتحديد فئة التدريب وفترة العمل (الصباحية / المسائية) وتوليد كود الوردية تلقائياً
                     </p>
                 </div>
@@ -356,7 +356,7 @@
 
                 <div class="modal-form-grid">
                     <div class="form-group">
-                        <label for="modal-inst-name"><span data-i18n="lblInstName">اسم المدرب:</span> <span style="color:#ef4444;">*</span></label>
+                        <label for="modal-inst-name"><span data-i18n="lblInstName">اسم المدرب:</span> <span class="required-mark">*</span></label>
                         <input type="text" id="modal-inst-name" class="form-control" placeholder="مثال: Maqsood Ali Kachkol Amir" required data-input="modal-preview">
                     </div>
 
@@ -366,12 +366,12 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="modal-inst-id"><span data-i18n="lblInstId">الرقم الوظيفي / الكود:</span> <span style="color:#ef4444;">*</span></label>
+                        <label for="modal-inst-id"><span data-i18n="lblInstId">الرقم الوظيفي / الكود:</span> <span class="required-mark">*</span></label>
                         <input type="text" id="modal-inst-id" class="form-control" placeholder="مثال: 102671" required>
                     </div>
 
                     <div class="form-group">
-                        <label for="modal-inst-role"><span data-i18n="lblInstRole">الصفة / المسمى:</span> <span style="color:#ef4444;">*</span></label>
+                        <label for="modal-inst-role"><span data-i18n="lblInstRole">الصفة / المسمى:</span> <span class="required-mark">*</span></label>
                         <select id="modal-inst-role" class="form-control" data-change="modal-preview">
                             <option value="instructor" data-i18n="roleInstructor">🚗 مدرب تدريب رسمي</option>
                             <option value="assistant" data-i18n="roleAssistant">🤝 مساعد مدرب (جدول مرن بدون حد حصص - الحصص المسجلة فقط)</option>
@@ -380,7 +380,7 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="modal-inst-gender"><span data-i18n="lblInstGender">الجنس:</span> <span style="color:#ef4444;">*</span></label>
+                        <label for="modal-inst-gender"><span data-i18n="lblInstGender">الجنس:</span> <span class="required-mark">*</span></label>
                         <select id="modal-inst-gender" class="form-control" data-change="modal-preview">
                             <option value="male" data-i18n="genderMale">👨 ذكر</option>
                             <option value="female" data-i18n="genderFemale">👩 سيدة / أنثى</option>
@@ -388,7 +388,7 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="modal-inst-category"><span data-i18n="lblInstCategory">فئة التدريب والمركبة:</span> <span style="color:#ef4444;">*</span></label>
+                        <label for="modal-inst-category"><span data-i18n="lblInstCategory">فئة التدريب والمركبة:</span> <span class="required-mark">*</span></label>
                         <select id="modal-inst-category" class="form-control" data-change="modal-preview">
                             <option value="LMFM" data-i18n="optionLMFM">🚗 مركبة خفيفة - جير عادي (LMFM - 40 دقيقة)</option>
                             <option value="LMFA" data-i18n="optionLMFA">🚙 مركبة خفيفة - أوتوماتيك (LMFA - 40 دقيقة)</option>
@@ -399,8 +399,8 @@
                         </select>
                     </div>
 
-                    <div class="form-group" style="grid-column: 1 / -1;">
-                        <label for="modal-inst-shift"><span data-i18n="lblInstShift">فترة العمل المعتمدة:</span> <span style="color:#ef4444;">*</span></label>
+                    <div class="form-group modal-span-full">
+                        <label for="modal-inst-shift"><span data-i18n="lblInstShift">فترة العمل المعتمدة:</span> <span class="required-mark">*</span></label>
                         <select id="modal-inst-shift" class="form-control" data-change="modal-preview">
                             <option value="S1" data-i18n="optionShiftMorning">🌅 الفترة الصباحية (الأولى) - 10 حصص (1-10) للذكور، 9 حصص (1-9) للسيدات، 12 حصة (1-12) للشاحنة والباص الثقيل، 13 حصة (1-13) للدراجة</option>
                             <option value="S2" data-i18n="optionShiftEvening">🌇 الفترة المسائية (الثانية) - 10 حصص (11-20) للذكور، 9 حصص (11-19) للسيدات، 12 حصة (13-24) للشاحنة والباص الثقيل، 13 حصة (14-26) للدراجة</option>
@@ -414,7 +414,7 @@
                 <!-- شريط المعاينة اللحظية لكود الوردية الذكي -->
                 <div class="smart-code-preview-box">
                     <div class="smart-code-header">
-                        <span style="font-weight: 700; font-size: 13px;" data-i18n="modalAutoCodeTitle">⚡ كود الوردية المولد تلقائياً:</span>
+                        <span data-i18n="modalAutoCodeTitle">⚡ كود الوردية المولد تلقائياً:</span>
                         <span id="preview-shift-code" class="smart-code-badge">LMFM-S1</span>
                     </div>
                     <div id="preview-shift-desc" class="smart-code-details">
@@ -433,65 +433,65 @@
 
     <!-- نافذة منبثقة لمشاركة الرابط مع المستخدمين المتصلين في نفس الوقت -->
     <div id="network-share-modal" class="modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
-        <div class="modal-box" style="max-width: 520px;">
+        <div class="modal-box modal-md">
             <div class="modal-header">
                 <h3 id="share-modal-title" data-i18n="shareModalTitle">🌐 مشاركة البرنامج مع المستخدمين في نفس الوقت</h3>
                 <button class="modal-close-btn" aria-label="إغلاق" data-i18n-aria-label="ariaClose" data-action="close-share">✕</button>
             </div>
-            <div class="modal-body" style="padding: 20px;">
-                <p style="font-size: 13.5px; color: var(--text-secondary); margin-bottom: 16px; line-height: 1.6;" data-i18n="shareModalDesc">
+            <div class="modal-body">
+                <p class="modal-lead" data-i18n="shareModalDesc">
                     البرنامج يدعم <strong>التزامن اللحظي (Real-Time Sync)</strong> بالكامل! أي تغيير يتم إجراؤه (حجز حصة، تفريغ، تكويد مدرب، أو رفع ملف) سينعكس <strong>تلقائياً وفورياً في أجزاء من الثانية</strong> لدى جميع المستخدمين المتصلين دون الحاجة لتحديث الصفحة.
                 </p>
 
-                <div style="background: var(--bg-muted); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px;">
-                    <label style="font-size: 12px; font-weight: 800; color: #475569; display: block; margin-bottom: 6px;" data-i18n="shareLocalLabel">
+                <div class="share-box">
+                    <label data-i18n="shareLocalLabel">
                         💻 الرابط على جهازك الحالي:
                     </label>
-                    <div style="display: flex; gap: 8px;">
-                        <input type="text" id="share-local-url" class="form-control" readonly value="http://localhost:5173" style="direction: ltr; font-family: monospace; font-weight: bold; background: white;">
+                    <div class="share-url-row">
+                        <input type="text" id="share-local-url" class="form-control" readonly value="http://localhost:5173">
                         <button class="btn btn-outline btn-sm" data-action="copy" data-copy-target="share-local-url" data-i18n="btnCopy">📋 نسخ</button>
                     </div>
                 </div>
 
-                <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 12px 14px; margin-bottom: 16px;">
-                    <label style="font-size: 12px; font-weight: 800; color: #1e40af; display: block; margin-bottom: 6px;" data-i18n="shareNetworkLabel">
+                <div class="share-box share-box-accent">
+                    <label data-i18n="shareNetworkLabel">
                         👥 رابط باقي المستخدمين (على أجهزتهم في المعهد عبر Wi-Fi / الشبكة المحلية):
                     </label>
-                    <div style="display: flex; gap: 8px;">
-                        <input type="text" id="share-network-url" class="form-control" readonly value="http://192.168.0.121:5173" style="direction: ltr; font-family: monospace; font-weight: bold; color: #1d4ed8; background: white;">
+                    <div class="share-url-row">
+                        <input type="text" id="share-network-url" class="form-control" readonly value="http://192.168.0.121:5173">
                         <button class="btn btn-primary btn-sm" data-action="copy" data-copy-target="share-network-url" data-i18n="btnCopyLink">📋 نسخ الرابط</button>
                     </div>
-                    <div style="font-size: 11.5px; color: #2563eb; margin-top: 8px; line-height: 1.5;" data-i18n="shareHint">
+                    <div class="share-hint" data-i18n="shareHint">
                         ⚡ افتح هذا الرابط من أي جهاز كمبيوتر أو لابتوب أو جوال متصل بنفس شبكة المعهد ليعمل الفريق كاملاً في وقت واحد بتزامن حي!
                     </div>
                 </div>
 
-                <div style="display: flex; justify-content: flex-end;">
-                    <button class="btn btn-outline" data-action="close-share" data-i18n="btnClose">إغلاق</button>
-                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" data-action="close-share" data-i18n="btnClose">إغلاق</button>
             </div>
         </div>
     </div>
 
     <!-- نافذة تأكيد تصفير البيانات واختيار نوع التصفير -->
     <div id="reset-confirm-modal" class="modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
-        <div class="modal-box" style="max-width: 560px;">
+        <div class="modal-box modal-md">
             <div class="modal-header">
                 <h3 id="reset-modal-title" data-i18n="resetModalTitle">🔄 تصفير بيانات وجداول النظام</h3>
                 <button class="modal-close-btn" aria-label="إغلاق" data-i18n-aria-label="ariaClose" data-action="close-reset">✕</button>
             </div>
-            <div class="modal-body" style="padding: 20px;">
-                <p style="font-size: 13.5px; color: var(--text-secondary); margin-bottom: 16px; line-height: 1.6;" data-i18n="resetModalDesc">
+            <div class="modal-body">
+                <p class="modal-lead" data-i18n="resetModalDesc">
                     اختر نوع التصفير المطلوب تطبيقه فورياً عبر النظام ولدى جميع المستخدمين المتصلين:
                 </p>
 
-                <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px;">
+                <div class="reset-choices">
                     <!-- الخيار 1: تصفير كافة الحصص بالكامل 0% إشغال -->
                     <button type="button" class="reset-choice-card" data-action="reset-choice" data-reset-type="slots">
-                        <div class="reset-choice-icon" style="background: #ecfdf5; color: #059669;">✨</div>
-                        <div style="text-align: right; flex: 1;">
-                            <strong style="display: block; font-size: 14px; color: #065f46; margin-bottom: 3px;" data-i18n="resetOption1Title">1. تصفير كافة الحصص (تفريغ الجداول 0% إشغال)</strong>
-                            <span style="font-size: 12px; color:var(--text-muted); line-height: 1.4; display: block;" data-i18n="resetOption1Desc">
+                        <div class="reset-choice-icon reset-icon-success">✨</div>
+                        <div class="reset-choice-text">
+                            <strong class="reset-choice-title reset-title-success" data-i18n="resetOption1Title">1. تصفير كافة الحصص (تفريغ الجداول 0% إشغال)</strong>
+                            <span class="reset-choice-desc" data-i18n="resetOption1Desc">
                                 تحويل كافة حصص جميع المدربين إلى "خالية" (مشغولة = 0، نسبة الإشغال = 0.0%) مع الاحتفاظ بالمدربين وفترات عملهم لتجهيز توزيع جديد.
                             </span>
                         </div>
@@ -499,10 +499,10 @@
 
                     <!-- الخيار 2: مسح شامل للبيانات والبدء من الصفر -->
                     <button type="button" class="reset-choice-card" data-action="reset-choice" data-reset-type="wipe">
-                        <div class="reset-choice-icon" style="background: #fef2f2; color: #dc2626;">🗑️</div>
-                        <div style="text-align: right; flex: 1;">
-                            <strong style="display: block; font-size: 14px; color: #991b1b; margin-bottom: 3px;" data-i18n="resetOption2Title">2. مسح جميع البيانات وتصفير القاعدة</strong>
-                            <span style="font-size: 12px; color:var(--text-muted); line-height: 1.4; display: block;" data-i18n="resetOption2Desc">
+                        <div class="reset-choice-icon reset-icon-danger">🗑️</div>
+                        <div class="reset-choice-text">
+                            <strong class="reset-choice-title reset-title-danger" data-i18n="resetOption2Title">2. مسح جميع البيانات وتصفير القاعدة</strong>
+                            <span class="reset-choice-desc" data-i18n="resetOption2Desc">
                                 حذف نهائي لجميع المدربين وتقارير Availability وDay Plan وFree Slots وسجل الحالات وسجلات التقارير من قاعدة البيانات ولدى جميع المستخدمين المتصلين. لا يمكن التراجع عنه.
                             </span>
                         </div>
@@ -510,28 +510,28 @@
 
                     <!-- الخيار 3: استعادة البيانات الافتراضية الأولية -->
                     <button type="button" class="reset-choice-card" data-action="reset-choice" data-reset-type="default">
-                        <div class="reset-choice-icon" style="background: #eff6ff; color: #2563eb;">↩️</div>
-                        <div style="text-align: right; flex: 1;">
-                            <strong style="display: block; font-size: 14px; color: #1e40af; margin-bottom: 3px;" data-i18n="resetOption3Title">3. استعادة بيانات العيّنة الأولية (9 مدربين — ليست ملفاً رسمياً)</strong>
-                            <span style="font-size: 12px; color:var(--text-muted); line-height: 1.4; display: block;" data-i18n="resetOption3Desc">
+                        <div class="reset-choice-icon reset-icon-info">↩️</div>
+                        <div class="reset-choice-text">
+                            <strong class="reset-choice-title reset-title-info" data-i18n="resetOption3Title">3. استعادة بيانات العيّنة الأولية (9 مدربين — ليست ملفاً رسمياً)</strong>
+                            <span class="reset-choice-desc" data-i18n="resetOption3Desc">
                                 إعادة تحميل بيانات عيّنة للتجربة فقط؛ ليست ملف Availability رسمياً معتمداً ولا تحل محل رفع الملف الفعلي.
                             </span>
                         </div>
                     </button>
                 </div>
 
-                <div style="display: flex; justify-content: flex-end;">
-                    <button class="btn btn-outline" data-action="close-reset" data-i18n="btnCancel">إلغاء</button>
-                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" data-action="close-reset" data-i18n="btnCancel">إلغاء</button>
             </div>
         </div>
     </div>
 
     <!-- إدارة المستخدمين (للمدير) وتغيير كلمة المرور -->
     <div id="users-modal" class="sdi-modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="users-modal-title">
-        <div class="sdi-modal-card" style="max-width: 760px; width: 94%;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-                <h3 id="users-modal-title" style="margin:0;">👥 إدارة المستخدمين والصلاحيات</h3>
+        <div class="sdi-modal-card modal-lg" id="users-modal-card">
+            <div class="sdi-modal-header">
+                <div><h3 id="users-modal-title">👥 إدارة المستخدمين والصلاحيات</h3></div>
                 <button type="button" class="modal-close-btn" aria-label="إغلاق" data-action="close-users-modal">&times;</button>
             </div>
             <div id="users-modal-body"></div>
@@ -545,17 +545,17 @@
 
     <!-- المكتبات وسكربتات التطبيق -->
     <!-- vendor/pdf.min.js وvendor/xlsx.full.min.js وvendor/chart.umd.js تُحمَّل كسولًا عند أول استخدام فعلي (app.ensureVendor) -->
-    <script src="js/masterRoster.js?v=20261224c"></script>
-    <script src="js/pdfParser.js?v=20261224c"></script>
-    <script src="js/parser.js?v=20261224c"></script>
-    <script src="js/sampleData.js?v=20261224c"></script>
-    <script src="js/sampleDayPlan.js?v=20261224c"></script>
-    <script src="js/dayPlanParser.js?v=20261224c"></script>
-    <script src="js/comparisonEngine.js?v=20261224c"></script>
-    <script src="js/freeSlotsParser.js?v=20261224c"></script>
-    <script src="js/threeWayComparison.js?v=20261224c"></script>
-    <script src="js/compactEmptyReport.js?v=20261224c"></script>
-    <script src="js/translations.js?v=20261224c"></script>
-    <script src="js/app.js?v=20261224c"></script>
+    <script src="js/masterRoster.js?v=20261224d"></script>
+    <script src="js/pdfParser.js?v=20261224d"></script>
+    <script src="js/parser.js?v=20261224d"></script>
+    <script src="js/sampleData.js?v=20261224d"></script>
+    <script src="js/sampleDayPlan.js?v=20261224d"></script>
+    <script src="js/dayPlanParser.js?v=20261224d"></script>
+    <script src="js/comparisonEngine.js?v=20261224d"></script>
+    <script src="js/freeSlotsParser.js?v=20261224d"></script>
+    <script src="js/threeWayComparison.js?v=20261224d"></script>
+    <script src="js/compactEmptyReport.js?v=20261224d"></script>
+    <script src="js/translations.js?v=20261224d"></script>
+    <script src="js/app.js?v=20261224d"></script>
 </body>
 </html>

@@ -6075,16 +6075,21 @@ class SDIReportApp {
     }
 
     closeUsersModal() {
-        const m = document.getElementById('users-modal');
-        if (m) m.style.display = 'none';
+        this.hideModal(document.getElementById('users-modal'));
+    }
+
+    setUsersModalSize(size) {
+        const card = document.getElementById('users-modal-card');
+        if (card) card.className = 'sdi-modal-card modal-' + size;
     }
 
     openChangePasswordModal() {
         const isAr = this.lang === 'ar';
         document.getElementById('users-modal-title').textContent =
             isAr ? '🔑 تغيير كلمة المرور' : '🔑 Change password';
+        this.setUsersModalSize('sm');
         document.getElementById('users-modal-body').innerHTML = `
-            <div class="users-form-grid" style="grid-template-columns:1fr;">
+            <div class="users-scroll"><div class="users-form-grid users-form-single">
                 <label>${isAr ? 'كلمة المرور الحالية' : 'Current password'}
                     <input type="password" id="pw-current" class="form-control" autocomplete="current-password"></label>
                 <label>${isAr ? 'كلمة المرور الجديدة (8 أحرف على الأقل)' : 'New password (at least 8 characters)'}
@@ -6092,11 +6097,14 @@ class SDIReportApp {
                 <label>${isAr ? 'تأكيد كلمة المرور الجديدة' : 'Confirm new password'}
                     <input type="password" id="pw-confirm" class="form-control" autocomplete="new-password"></label>
             </div>
-            <p style="font-size:13px;color:var(--text-muted);">${isAr
+            <p class="modal-note">${isAr
                 ? 'بعد التغيير تُلغى جلساتك على الأجهزة الأخرى وتبقى جلستك هنا.'
-                : 'Other sessions are revoked; this session stays signed in.'}</p>
-            <button class="btn btn-primary" data-action="password-change-submit">${isAr ? 'حفظ كلمة المرور' : 'Save password'}</button>`;
-        document.getElementById('users-modal').style.display = 'flex';
+                : 'Other sessions are revoked; this session stays signed in.'}</p></div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" data-action="close-users-modal">${isAr ? 'إلغاء' : 'Cancel'}</button>
+                <button class="btn btn-primary" data-action="password-change-submit">${isAr ? 'حفظ كلمة المرور' : 'Save password'}</button>
+            </div>`;
+        this.showModal(document.getElementById('users-modal'));
     }
 
     async submitChangePassword() {
@@ -6129,12 +6137,13 @@ class SDIReportApp {
         const isAr = this.lang === 'ar';
         document.getElementById('users-modal-title').textContent =
             isAr ? '👥 إدارة المستخدمين والصلاحيات' : '👥 Users & permissions';
+        this.setUsersModalSize('lg');
         const body = document.getElementById('users-modal-body');
-        body.innerHTML = `<p>${isAr ? 'جارٍ التحميل…' : 'Loading…'}</p>`;
-        document.getElementById('users-modal').style.display = 'flex';
+        body.innerHTML = `<div class="users-scroll"><p class="users-loading">${isAr ? 'جارٍ التحميل…' : 'Loading…'}</p></div>`;
+        this.showModal(document.getElementById('users-modal'));
         const res = await fetch('/api/users');
         if (!res.ok) {
-            body.innerHTML = `<p>${isAr ? '⚠️ تعذر تحميل المستخدمين.' : '⚠️ Could not load users.'}</p>`;
+            body.innerHTML = `<div class="users-scroll"><p class="users-loading">${isAr ? '⚠️ تعذر تحميل المستخدمين.' : '⚠️ Could not load users.'}</p></div>`;
             return;
         }
         const { users } = await res.json();
@@ -6147,7 +6156,7 @@ class SDIReportApp {
                 <td><select class="form-control" id="role-${this.escapeHtml(u.username)}">${roleOptions(u.role)}</select></td>
                 <td><input type="password" class="form-control" id="pw-${this.escapeHtml(u.username)}"
                     placeholder="${isAr ? 'كلمة مرور جديدة (اختياري)' : 'New password (optional)'}" autocomplete="new-password"></td>
-                <td style="white-space:nowrap;">
+                <td class="users-actions-cell">
                     <button class="btn btn-primary btn-sm" data-action="user-save" data-username="${this.escapeHtml(u.username)}">${isAr ? 'حفظ' : 'Save'}</button>
                     <button class="btn btn-outline btn-sm" data-action="user-toggle-disabled"
                         data-username="${this.escapeHtml(u.username)}" data-disabled="${u.disabled ? '0' : '1'}">
@@ -6155,7 +6164,7 @@ class SDIReportApp {
                 </td>
             </tr>`).join('');
         body.innerHTML = `
-            <div style="overflow-x:auto;"><table class="users-table">
+            <div class="users-scroll"><div class="users-table-wrap"><table class="users-table">
                 <thead><tr>
                     <th>${isAr ? 'اسم المستخدم' : 'Username'}</th>
                     <th>${isAr ? 'الصلاحية' : 'Role'}</th>
@@ -6163,7 +6172,7 @@ class SDIReportApp {
                     <th></th>
                 </tr></thead><tbody>${rows}</tbody>
             </table></div>
-            <h4 style="margin:18px 0 0;">${isAr ? 'إضافة مستخدم' : 'Add user'}</h4>
+            <h4 class="modal-section-title">${isAr ? 'إضافة مستخدم' : 'Add user'}</h4>
             <div class="users-form-grid">
                 <label>${isAr ? 'اسم المستخدم' : 'Username'}
                     <input id="new-user-name" class="form-control" autocapitalize="none" spellcheck="false"
@@ -6174,9 +6183,9 @@ class SDIReportApp {
                     <select id="new-user-role" class="form-control">${roleOptions('viewer')}</select></label>
                 <button class="btn btn-success" data-action="user-create">${isAr ? 'إضافة' : 'Add'}</button>
             </div>
-            <p style="font-size:13px;color:var(--text-muted);">${isAr
+            <p class="modal-note">${isAr
                 ? 'المدير: كل شيء + إدارة المستخدمين والمسح الكلي. المحرر: رفع وتعديل وطباعة دون مسح كلي. المشاهد: عرض وبحث وطباعة فقط. تغيير كلمة المرور أو الصلاحية أو التعطيل يلغي جلسات المستخدم فورًا.'
-                : 'Admin: everything incl. user management and full wipe. Editor: upload/edit/print, no full wipe. Viewer: view/search/print only. Password, role, or disable changes revoke sessions immediately.'}</p>`;
+                : 'Admin: everything incl. user management and full wipe. Editor: upload/edit/print, no full wipe. Viewer: view/search/print only. Password, role, or disable changes revoke sessions immediately.'}</p></div>`;
     }
 
     async createUserFromModal() {
@@ -6240,6 +6249,10 @@ class SDIReportApp {
         document.addEventListener('click', (e) => {
             const overlay = e.target.closest ? e.target.closest('[data-overlay-self-close]') : null;
             if (overlay && e.target === overlay) { overlay.style.display = 'none'; return; }
+            // النقر على خلفية أي حوار يغلقه (نفس سلوك Esc)
+            if (e.target.matches && e.target.matches('[role="dialog"][aria-modal="true"]')) {
+                this.hideModal(e.target); return;
+            }
             const el = e.target.closest ? e.target.closest('[data-action]') : null;
             if (!el) return;
             const a = el.dataset.action;
@@ -6424,9 +6437,9 @@ class SDIReportApp {
     /* ================= تحميل كسول لمكتبات vendor عند أول استخدام فعلي ================= */
     ensureVendor(kind) {
         const libs = {
-            pdf: { src: 'vendor/pdf-shim.mjs?v=20261224c', type: 'module', ready: () => typeof window !== 'undefined' && !!window.pdfjsLib },
-            xlsx: { src: 'vendor/xlsx.full.min.js?v=20261224c', ready: () => typeof XLSX !== 'undefined' },
-            chart: { src: 'vendor/chart.umd.js?v=20261224c', ready: () => typeof Chart !== 'undefined' }
+            pdf: { src: 'vendor/pdf-shim.mjs?v=20261224d', type: 'module', ready: () => typeof window !== 'undefined' && !!window.pdfjsLib },
+            xlsx: { src: 'vendor/xlsx.full.min.js?v=20261224d', ready: () => typeof XLSX !== 'undefined' },
+            chart: { src: 'vendor/chart.umd.js?v=20261224d', ready: () => typeof Chart !== 'undefined' }
         };
         const lib = libs[kind];
         if (!lib) return Promise.reject(new Error(`Unknown vendor library: ${kind}`));
@@ -6779,6 +6792,7 @@ class SDIReportApp {
                 try { this.closeInstructorModal?.(); } catch (err) {}
                 try { this.closeResetModal?.(); } catch (err) {}
                 try { this.closeNetworkShareModal?.(); } catch (err) {}
+                try { this.closeUsersModal?.(); } catch (err) {}
             }
         });
     }
