@@ -30,6 +30,7 @@ const browserGlobals = {
     XLSX: 'readonly', Chart: 'readonly', pdfjsLib: 'readonly',
     SDIPdfParser: 'readonly', SDIDayPlanParser: 'readonly',
     SDIFreeSlotsParser: 'readonly', SDIThreeWayComparison: 'readonly',
+    SDIBalancePrediction: 'readonly',
     SDIMasterRoster: 'readonly', LM_TIME_SLOTS: 'readonly'
 };
 

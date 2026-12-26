@@ -24,7 +24,7 @@
     "lint": "eslint .",
     "restore": "node scripts/restore-state.js",
     "start": "node server.js",
-    "test": "node tests/three-way.test.js && node tests/merge-uploads.test.js && node tests/wipe.test.js && node tests/audit-client.test.js && node tests/audit-server.test.js && node tests/compact-empty.test.js && node tests/security-server.test.js && node tests/client-hardening.test.js && node tests/backup.test.js && node tests/auth-users.test.js && node tests/hbfm-dual.test.js",
+    "test": "node tests/three-way.test.js && node tests/merge-uploads.test.js && node tests/wipe.test.js && node tests/audit-client.test.js && node tests/audit-server.test.js && node tests/compact-empty.test.js && node tests/security-server.test.js && node tests/client-hardening.test.js && node tests/backup.test.js && node tests/auth-users.test.js && node tests/hbfm-dual.test.js && node tests/balance-prediction.test.js",
     "test:e2e": "playwright test"
   },
   "type": "commonjs",

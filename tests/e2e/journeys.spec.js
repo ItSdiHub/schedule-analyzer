@@ -208,6 +208,33 @@ test('HBFM: heavy-bus KPI card shows non-zero occupied after Availability upload
         .toHaveText('السعة 2 (باص مدرب مشترك، خُصمت من سعة الشاحنة)');
 });
 
+test('predicted free slots tab shows balance countdown, blank hidden', async ({ page }) => {
+    await page.goto('/');
+    await waitForAppReady(page);
+    await page.evaluate(() => {
+        window.app.dayPlanData = {
+            date: '27/12/2026', dates: ['27/12/2026'],
+            instructors: [{
+                instructorId: '102414', instructorName: 'E2E Instructor', date: '27/12/2026',
+                sessions: [
+                    { slot: 3, time: '07:40', studentId: '10000001', studentName: 'E2E Last', course: 'LMFM30R', location: 'R', remainingBalance: 0 },
+                    { slot: 4, time: '08:20', studentId: '10000002', studentName: 'E2E Blank', course: 'LMFM30R', location: 'R' }
+                ]
+            }]
+        };
+        window.app.freeSlotsData = null;
+        window.app.refresh();
+        window.app.switchTab('predicted');
+    });
+    const view = page.locator('#view-predicted');
+    await expect(view).toBeVisible();
+    await expect(view).toContainText('حصص ستتحرر خلال 7 أيام');
+    await expect(view).toContainText('29/12/2026'); // balance 0 Sun -> free Tue
+    await expect(view).toContainText('10000001');
+    await expect(view).not.toContainText('10000002'); // blank balance never shown
+    await expect(page.locator('#predicted-free-pill')).toHaveText('1');
+});
+
 test('users: admin creates a viewer, viewer is view-only, password change and logout work', async ({ page }) => {
     // Admin creates a viewer from the management modal
     await page.locator('#manage-users-btn').click();
@@ -240,4 +267,5 @@ test('users: admin creates a viewer, viewer is view-only, password change and lo
     await page.locator('#logout-btn').click();
     await expect(page.locator('#login-form')).toBeVisible();
 });
+
 

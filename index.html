@@ -13,7 +13,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;700&display=swap" rel="stylesheet">
 
     <!-- تنسيقات التقارير الرسمية -->
-    <link rel="stylesheet" href="css/style.css?v=20261224h">
+    <link rel="stylesheet" href="css/style.css?v=20261226c">
 </head>
 <body>
     <a class="skip-link no-print" href="#main-content" data-i18n="ariaSkipToContent">تخطَّ إلى المحتوى الرئيسي</a>
@@ -98,6 +98,10 @@
                 <button class="tab-btn" data-tab="comparison" data-action="switch-tab" data-tab-target="comparison" id="tab-btn-comparison" role="tab" aria-selected="false" aria-controls="view-comparison" tabindex="-1">
                     <span>🔍</span> <span data-i18n="tabComparison">5. المقارنة الثلاثية (Availability + Day Plan + Free Slots)</span>
                     <span id="comparison-conflicts-pill" class="badge-extra-manual" style="display: none; padding: 1px 6px; font-size: 10px; margin-right: 4px;">0</span>
+                </button>
+                <button class="tab-btn" data-tab="predicted" data-action="switch-tab" data-tab-target="predicted" id="tab-btn-predicted" role="tab" aria-selected="false" aria-controls="view-predicted" tabindex="-1">
+                    <span>🔮</span> <span data-i18n="tabPredicted">6. حصص ستتحرر خلال 7 أيام</span>
+                    <span id="predicted-free-pill" class="badge-extra-manual" style="display: none; padding: 1px 6px; font-size: 10px; margin-right: 4px;">0</span>
                 </button>
             </div>
 
@@ -200,6 +204,13 @@
         <!-- ================= التبويب الرابع: نموذج تسجيل وتكويد المدربين وفترات العمل ================= -->
         <section id="view-coding" style="display: none;" role="tabpanel" aria-labelledby="tab-btn-coding" tabindex="0">
             <div id="coding-manager-container">
+                <!-- يتم تصييره ديناميكياً بواسطة JavaScript -->
+            </div>
+        </section>
+
+        <!-- ================= التبويب السادس: حصص ستتحرر خلال 7 أيام (تنبؤ من رصيد Day Plan) ================= -->
+        <section id="view-predicted" class="report-view-container" style="display: none;" role="tabpanel" aria-labelledby="tab-btn-predicted" tabindex="0">
+            <div id="predicted-view-container">
                 <!-- يتم تصييره ديناميكياً بواسطة JavaScript -->
             </div>
         </section>
@@ -545,17 +556,18 @@
 
     <!-- المكتبات وسكربتات التطبيق -->
     <!-- vendor/pdf.min.js وvendor/xlsx.full.min.js وvendor/chart.umd.js تُحمَّل كسولًا عند أول استخدام فعلي (app.ensureVendor) -->
-    <script src="js/masterRoster.js?v=20261224h"></script>
-    <script src="js/pdfParser.js?v=20261224h"></script>
-    <script src="js/parser.js?v=20261224h"></script>
-    <script src="js/sampleData.js?v=20261224h"></script>
-    <script src="js/sampleDayPlan.js?v=20261224h"></script>
-    <script src="js/dayPlanParser.js?v=20261224h"></script>
-    <script src="js/comparisonEngine.js?v=20261224h"></script>
-    <script src="js/freeSlotsParser.js?v=20261224h"></script>
-    <script src="js/threeWayComparison.js?v=20261224h"></script>
-    <script src="js/compactEmptyReport.js?v=20261224h"></script>
-    <script src="js/translations.js?v=20261224h"></script>
-    <script src="js/app.js?v=20261224h"></script>
+    <script src="js/masterRoster.js?v=20261226c"></script>
+    <script src="js/pdfParser.js?v=20261226c"></script>
+    <script src="js/parser.js?v=20261226c"></script>
+    <script src="js/sampleData.js?v=20261226c"></script>
+    <script src="js/sampleDayPlan.js?v=20261226c"></script>
+    <script src="js/dayPlanParser.js?v=20261226c"></script>
+    <script src="js/comparisonEngine.js?v=20261226c"></script>
+    <script src="js/freeSlotsParser.js?v=20261226c"></script>
+    <script src="js/threeWayComparison.js?v=20261226c"></script>
+    <script src="js/compactEmptyReport.js?v=20261226c"></script>
+    <script src="js/balancePrediction.js?v=20261226c"></script>
+    <script src="js/translations.js?v=20261226c"></script>
+    <script src="js/app.js?v=20261226c"></script>
 </body>
 </html>

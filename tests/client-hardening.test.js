@@ -34,8 +34,10 @@ assert.ok(appJs.includes('text.textContent'), 'toast message set via textContent
 assert.ok(indexHtml.includes('id="toast-container"') && indexHtml.includes('aria-live="polite"'));
 assert.ok(indexHtml.includes('id="warnings-live"'));
 assert.ok(indexHtml.includes('role="tablist"'));
-assert.strictEqual((indexHtml.match(/role="tab"/g) || []).length, 5);
-assert.strictEqual((indexHtml.match(/role="tabpanel"/g) || []).length, 5);
+assert.strictEqual((indexHtml.match(/role="tab"/g) || []).length, 6);
+assert.strictEqual((indexHtml.match(/role="tabpanel"/g) || []).length, 6);
+assert.ok(indexHtml.includes('id="tab-btn-predicted"') && indexHtml.includes('js/balancePrediction.js'),
+    'predicted-free tab and module are wired');
 assert.strictEqual((indexHtml.match(/role="dialog" aria-modal="true"/g) || []).length, 5);
 assert.ok(appJs.includes("setAttribute('aria-selected'"), 'switchTab updates aria-selected');
 assert.ok(indexHtml.includes('data-i18n-aria-label="ariaClose"'), 'close buttons have accessible names');
