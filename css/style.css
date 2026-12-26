@@ -3233,3 +3233,29 @@ body.dark-theme .reset-title-info { color: #93c5fd; }
 .sdi-modal-card > form .modal-form-grid { overflow: visible; flex: none; }
 .sdi-modal-card > form .smart-code-preview-box { flex: none; }
 .sdi-modal-card > form .modal-form-actions { position: sticky; bottom: 0; margin-top: auto; }
+
+/* ===== حصص ستتحرر خلال 7 أيام (تنبؤ رصيد Day Plan) ===== */
+.predicted-free {
+    background: var(--bg-surface); color: var(--text-main);
+    border: 1px solid var(--border-color); border-radius: 12px;
+    padding: 18px 20px; margin-top: 10px;
+}
+.predicted-free-head h2 { margin: 0 0 14px; font-size: 19px; font-weight: 800; color: var(--text-main); }
+.predicted-free-none { font-size: 14px; line-height: 1.7; color: var(--text-muted); }
+.predicted-free-table-wrap { overflow-x: auto; }
+.predicted-free-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.predicted-free-table th {
+    background: #09296b; color: #ffffff; padding: 8px 10px;
+    text-align: start; font-weight: 700; white-space: nowrap;
+}
+.predicted-free-table td {
+    border-bottom: 1px solid var(--border-color); padding: 7px 10px;
+    vertical-align: middle; color: var(--text-main);
+}
+.predicted-free-table tr.predicted-free-newday td { border-top: 2px solid var(--border-color); }
+.predicted-free-id { color: var(--text-muted); font-size: 12px; }
+@media (max-width: 640px) {
+    .predicted-free { padding: 14px 12px; }
+    .predicted-free-table { font-size: 12.5px; }
+    .predicted-free-table th, .predicted-free-table td { padding: 6px; }
+}

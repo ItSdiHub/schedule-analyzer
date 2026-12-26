@@ -1107,6 +1107,7 @@ class SDIReportApp {
         this.renderInteractiveEditor(stats);
         this.renderCodingManager();
         this.renderComparisonView();
+        this.renderPredictedFreeView();
         this.updateActiveFileBar();
     }
 
@@ -5013,6 +5014,21 @@ class SDIReportApp {
     }
 
     /* ================= 5. تصيير لوحة مقارنة خطة اليوم (Instructor Day Plan vs Availability) ================= */
+
+    /* ================= حصص ستتحرر خلال 7 أيام (تنبؤ رصيد Day Plan) ================= */
+    renderPredictedFreeView() {
+        const container = document.getElementById('predicted-view-container');
+        if (!container || typeof SDIBalancePrediction === 'undefined') return;
+        const result = SDIBalancePrediction.predict(this.dayPlanData, this.freeSlotsData);
+        container.innerHTML = SDIBalancePrediction.renderHtml(result, { lang: this.lang });
+        const pill = document.getElementById('predicted-free-pill');
+        if (pill) {
+            pill.style.display = result.predictions.length ? 'inline-block' : 'none';
+            pill.innerText = String(result.predictions.length);
+        }
+        return result;
+    }
+
     renderComparisonView() {
         const container = document.getElementById('comparison-view-container');
         if (!container) return;
@@ -5986,15 +6002,20 @@ class SDIReportApp {
         const interactive = document.getElementById('view-interactive');
         const coding = document.getElementById('view-coding');
         const comparison = document.getElementById('view-comparison');
+        const predicted = document.getElementById('view-predicted');
 
         if (r1) r1.style.display = (tabId === 'report1') ? 'block' : 'none';
         if (r2) r2.style.display = (tabId === 'report2') ? 'block' : 'none';
         if (interactive) interactive.style.display = (tabId === 'interactive') ? 'block' : 'none';
         if (coding) coding.style.display = (tabId === 'coding') ? 'block' : 'none';
         if (comparison) comparison.style.display = (tabId === 'comparison') ? 'block' : 'none';
+        if (predicted) predicted.style.display = (tabId === 'predicted') ? 'block' : 'none';
 
         if (tabId === 'comparison') {
             this.renderComparisonView();
+        }
+        if (tabId === 'predicted') {
+            this.renderPredictedFreeView();
         }
     }
 
@@ -6008,7 +6029,8 @@ class SDIReportApp {
             report2: document.getElementById('view-report-2'),
             interactive: document.getElementById('view-interactive'),
             coding: document.getElementById('view-coding'),
-            comparison: document.getElementById('view-comparison')
+            comparison: document.getElementById('view-comparison'),
+            predicted: document.getElementById('view-predicted')
         };
         const show = type === 'all' ? ['report1', 'report2'] : [type];
         Object.entries(views).forEach(([key, el]) => {

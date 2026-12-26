@@ -11,6 +11,13 @@
  * - دعم مكان التدريب: Y (Yard / ساحة الباركنج) و R (Road / الشارع).
  * - دعم الحصص المزدوجة: كورس ينتهي بـ D (Double) يعطى الطالب حصتين متتاليتين تلقائياً (Slot S و Slot S+1).
  * - استخراج أرقام القيود وأسماء الطلاب وتوقيت الحصص.
+ * - رصيد الحصص المتبقية (قاعدة محمود 2026-12-26): الرقم بعد Y/R وقبل رقم
+ *   الطالب هو رصيد الطالب المتناقص؛ 0 = آخر حصة مسجلة ومشغولة، ويتحرر
+ *   الموعد يوم التدريب القادم. الخانة الفارغة = رصيد كبير: لا تُسجَّل أصلاً
+ *   (لا حقل remainingBalance) ولا تُعرض. «-1 Must Pay» تُعامل كالصفر
+ *   تماماً (آخر حصة مشغولة، والتحرر يوم التدريب القادم) وتُحفظ
+ *   remainingBalance=-1 مع balanceMustPay=true حتى تظهر كما هي في العرض.
+ *   انظر js/balancePrediction.js.
  * - قاعدة محمود (2026-12-22): طالب له 3 حصص أو أكثر في اليوم الواحد = خطأ
  *   يُحذَّر منه كمخالفة، لكن الحصص تبقى كما هي ولا تُحذف أبداً. الحصتان مسموحتان.
  * - خطة مصححة خالية لمدرب+تاريخ محددين تُحمل كعلامة استبدال خالية
@@ -20,6 +27,41 @@
  */
 
 const SDIDayPlanParser = {
+    /**
+     * تحويل نص خانة الرصيد إلى قيمة: رقم 0..99 كما هو، و«-1 Must Pay»
+     * (بأي صيغة كتابة معقولة) إلى remainingBalance=-1 مع balanceMustPay،
+     * وتُعامل في التنبؤ كالصفر. الفارغ أو غير المفهوم = null (لا حقل).
+     */
+    parseBalanceText(raw) {
+        if (raw === undefined || raw === null) return null;
+        const text = String(raw).replace(/[−–—]/g, '-').replace(/\s+/g, ' ').trim();
+        if (!text) return null;
+        const mustPay = /must\s*pay/i.test(text);
+        if (mustPay && (/-\s*1(?!\d)/.test(text) || /^must\s*pay$/i.test(text))) {
+            return { remainingBalance: -1, balanceMustPay: true };
+        }
+        if (/^-1$/.test(text)) return { remainingBalance: -1 };
+        if (/^\d{1,2}$/.test(text)) return { remainingBalance: parseInt(text, 10) };
+        return null;
+    },
+
+    // نسخ حقول الرصيد إلى جلسة قائمة (مع مسح علامة Must Pay إن لم تعد موجودة)
+    applyBalance(target, balance) {
+        if (!balance) return;
+        target.remainingBalance = balance.remainingBalance;
+        if (balance.balanceMustPay) target.balanceMustPay = true;
+        else delete target.balanceMustPay;
+    },
+
+    // حقول الرصيد الجاهزة للنشر داخل كائن جلسة جديدة
+    balanceFields(balance) {
+        if (!balance) return {};
+        return {
+            remainingBalance: balance.remainingBalance,
+            ...(balance.balanceMustPay ? { balanceMustPay: true } : {})
+        };
+    },
+
     /**
      * معالجة ملف خطة اليوم بصيغة PDF
      */
@@ -115,6 +157,17 @@ const SDIDayPlanParser = {
                 const rowCourse = cluster.items.find(it => /^(LM[A-Z]{1,3}\d+[RD]|MC[A-Z]*\d*[RD]|HT[A-Z]*\d*[RD]|HB[A-Z]*\d*[RD]|LB[A-Z]*\d*[RD])/i.test(it.str.trim()));
                 // مكان التدريب: Y (Yard / ساحة) أو R (Road / شارع)
                 const rowLocation = cluster.items.find(it => /^[YR]$/i.test(it.str.trim()) && it.transform[5] > 480 && it.transform[5] < 540);
+                // رصيد الحصص المتبقية: بين مكان التدريب (Y/R عند ~514) ورقم
+                // الطالب (~729)؛ الرقم في DP4 عند ~561، و«-1 Must Pay» تبدأ
+                // عند ~539 وتمتد إلى ~589 وقد تصل مقسمة إلى عناصر نصية
+                // منفصلة، لذا نجمع كل نص المنطقة ونحلله مرة واحدة. الفارغ
+                // يعني رصيداً كبيراً فلا يُسجَّل أي حقل له.
+                const balanceText = cluster.items
+                    .filter(it => it.transform[5] > 530 && it.transform[5] < 660)
+                    .sort((a, b) => a.transform[5] - b.transform[5])
+                    .map(it => it.str.trim())
+                    .join(' ');
+                const balance = SDIDayPlanParser.parseBalanceText(balanceText);
                 // رقم قيد / ملف الطالب
                 const rowStudentId = cluster.items.find(it => /^\d{7,9}$/.test(it.str.trim()));
 
@@ -142,6 +195,7 @@ const SDIDayPlanParser = {
                                 existing.time = rowTime ? rowTime.str.trim() : existing.time;
                                 existing.course = courseCode;
                                 existing.location = loc;
+                                SDIDayPlanParser.applyBalance(existing, balance);
                                 return;
                             }
 
@@ -167,6 +221,7 @@ const SDIDayPlanParser = {
                             studentId: cleanStudentId,
                             course: courseCode,
                             location: loc, // 'Y' (Yard) or 'R' (Road)
+                            ...SDIDayPlanParser.balanceFields(balance),
                             isDouble: isDouble,
                             classType: isDouble ? 'D' : 'R',
                             isDoublePart1: isDouble,
@@ -228,6 +283,7 @@ const SDIDayPlanParser = {
                         const sIdx = existingPlan.sessions.findIndex(s => s.slot === newS.slot);
                         if (sIdx !== -1) {
                             if (newS.hasDualStudents || newS.student2Name) {
+                                if (typeof newS.remainingBalance === 'number') SDIDayPlanParser.applyBalance(existingPlan.sessions[sIdx], newS);
                                 existingPlan.sessions[sIdx].hasDualStudents = true;
                                 existingPlan.sessions[sIdx].student2Name = newS.student2Name;
                                 existingPlan.sessions[sIdx].student2Id = newS.student2Id;
@@ -258,6 +314,7 @@ const SDIDayPlanParser = {
                     const sIdx = currentInstructor.sessions.findIndex(s => s.slot === newS.slot);
                     if (sIdx !== -1) {
                         if (newS.hasDualStudents || newS.student2Name) {
+                            if (typeof newS.remainingBalance === 'number') SDIDayPlanParser.applyBalance(currentInstructor.sessions[sIdx], newS);
                             currentInstructor.sessions[sIdx].hasDualStudents = true;
                             currentInstructor.sessions[sIdx].student2Name = newS.student2Name;
                             currentInstructor.sessions[sIdx].student2Id = newS.student2Id;
@@ -313,6 +370,7 @@ const SDIDayPlanParser = {
                     let courseIdx = header.findIndex(h => /دورة|كورس|course|category/i.test(h));
                     let locIdx = header.findIndex(h => /مكان|نوع.*التدريب|location|stage|yard|road|y\/r/i.test(h));
                     let dateIdx = header.findIndex(h => /تاريخ|date/i.test(h));
+                    let balanceIdx = header.findIndex(h => /رصيد|متبقية|remaining|balance/i.test(h));
 
                     for (let i = 1; i < rows.length; i++) {
                         const row = rows[i];
@@ -333,6 +391,10 @@ const SDIDayPlanParser = {
                         else if (locVal !== 'Y' && locVal !== 'R') locVal = 'R';
 
                         const regVal = String(row[regIdx !== -1 ? regIdx : 7] || '').trim();
+                        // رصيد فارغ = كبير: لا حقل إطلاقاً (لا تسجيل ولا عرض).
+                        // «-1 Must Pay» تُحفظ -1 مع علامتها وتُعامل كالصفر.
+                        const balance = SDIDayPlanParser.parseBalanceText(
+                            balanceIdx !== -1 ? row[balanceIdx] : undefined);
                         const dateVal = String(row[dateIdx !== -1 ? dateIdx : 8] || '').trim();
 
                         const isDouble = /D$/i.test(courseVal);
@@ -363,6 +425,7 @@ const SDIDayPlanParser = {
                                 existing.time = timeVal || existing.time;
                                 existing.course = courseVal;
                                 existing.location = locVal;
+                                SDIDayPlanParser.applyBalance(existing, balance);
                                 continue;
                             }
 
@@ -386,6 +449,7 @@ const SDIDayPlanParser = {
                             studentId: cleanStudentId,
                             course: courseVal,
                             location: locVal,
+                            ...SDIDayPlanParser.balanceFields(balance),
                             isDouble: isDouble,
                             classType: isDouble ? 'D' : 'R',
                             isDoublePart1: isDouble,
@@ -726,7 +790,8 @@ const SDIDayPlanParser = {
                         const sIdx = existing.sessions.findIndex(s => s.slot === newS.slot);
                         if (sIdx !== -1) {
                             if (newS.hasDualStudents || newS.student2Name) {
-                                existing.sessions[sIdx].hasDualStudents = true;
+                                if (typeof newS.remainingBalance === 'number') SDIDayPlanParser.applyBalance(existing.sessions[sIdx], newS);
+                            existing.sessions[sIdx].hasDualStudents = true;
                                 existing.sessions[sIdx].student2Name = newS.student2Name;
                                 existing.sessions[sIdx].student2Id = newS.student2Id;
                                 existing.sessions[sIdx].student2Course = newS.student2Course;

@@ -219,6 +219,7 @@ const SDI_TRANSLATIONS = {
 
         // التبويب الخامس: مقارنة خطة اليوم (Instructor Day Plan)
         tabComparison: "5. مقارنة الخطة اليومية (Day Plan vs Availability)",
+        tabPredicted: "6. حصص ستتحرر خلال 7 أيام",
         btnUploadDayPlan: "رفع خطة اليوم (Day Plan)",
         btnUploadAvailability: "رفع جدول الإتاحة (Availability)",
         badgeYard: "🅿️ ساحة (Y)",
@@ -505,6 +506,7 @@ const SDI_TRANSLATIONS = {
 
         // Tab 5: Day Plan vs Availability Comparison
         tabComparison: "5. Day Plan vs Availability Comparison",
+        tabPredicted: "6. Slots Freeing Within 7 Days",
         btnUploadDayPlan: "Upload Day Plan (PDF/Excel)",
         btnUploadAvailability: "Upload Availability (PDF/Excel)",
         badgeYard: "🅿️ Yard (Y)",
