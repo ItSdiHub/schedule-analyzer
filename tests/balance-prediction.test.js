@@ -183,6 +183,61 @@ const dayPlan = (instructors, date) => ({ date, dates: [date], instructors });
     assert.strictEqual(parse('abc'), null);
 }
 
+
+// --- Grouped by trainer, sorted by time, no repeated slot, training days
+// (Mahmoud 2026-12-26). DP4-shaped: several trainers, one date, balances
+// 0/1/2 inside the window; count must stay the deduped slot count.
+{
+    const dp = dayPlan([
+        plan('2', 'Trainer B', '27/12/2026', [ // Sunday group
+            sess(5, '09:15', '10000021', { remainingBalance: 1 }),
+            sess(3, '07:40', '10000022', { remainingBalance: 0 })
+        ]),
+        plan('1', 'Trainer A', '27/12/2026', [
+            sess(4, '08:20', '10000011', { remainingBalance: 2 }),
+            sess(3, '07:40', '10000012', { remainingBalance: 0 })
+        ]),
+        plan('3', 'Trainer C', '26/12/2026', [ // Saturday group
+            sess(3, '07:40', '10000031', { remainingBalance: 0 })
+        ])
+    ], '27/12/2026');
+    const r = SDIBalancePrediction.predict(dp, null);
+    assert.strictEqual(r.predictions.length, 5, 'count unchanged: one row per freeing slot');
+    assert.deepStrictEqual(r.predictions.map(p => [p.instructorName, p.time, p.studentId]), [
+        ['Trainer A', '07:40', '10000012'],
+        ['Trainer A', '08:20', '10000011'],
+        ['Trainer B', '07:40', '10000022'],
+        ['Trainer B', '09:15', '10000021'],
+        ['Trainer C', '07:40', '10000031']
+    ], 'grouped by trainer, slots by time within trainer (not by free date)');
+    assert.deepStrictEqual(r.predictions.map(p => p.trainingGroup), [
+        [0, 2, 4], [0, 2, 4], [0, 2, 4], [0, 2, 4], [6, 1, 3]
+    ], 'approved training group carried per slot');
+    const html = SDIBalancePrediction.renderHtml(r, { lang: 'ar' });
+    assert.strictEqual((html.match(/predicted-free-trainer/g) || []).length, 3,
+        'one heading per trainer');
+    assert.ok(html.indexOf('Trainer A') < html.indexOf('Trainer B') &&
+              html.indexOf('Trainer B') < html.indexOf('Trainer C'),
+        'trainer headings in order');
+    assert.ok(html.includes('الأحد - الثلاثاء - الخميس'), 'Sun-Tue-Thu days label (ar)');
+    assert.ok(html.includes('السبت - الاثنين - الأربعاء'), 'Sat-Mon-Wed days label (ar)');
+    assert.ok(html.includes('أيام التدريب'), 'training-days column (ar)');
+    const htmlEn = SDIBalancePrediction.renderHtml(r, { lang: 'en' });
+    assert.ok(htmlEn.includes('Sunday - Tuesday - Thursday'), 'Sun-Tue-Thu days label (en)');
+    assert.ok(htmlEn.includes('Saturday - Monday - Wednesday'), 'Sat-Mon-Wed days label (en)');
+    // A duplicated identical prediction renders once, earliest free date kept.
+    const dup = { predictions: [...r.predictions, { ...r.predictions[0] },
+        { ...r.predictions[0], freeDate: '31/12/2026' }] };
+    const dupHtml = SDIBalancePrediction.renderHtml(dup, { lang: 'ar' });
+    assert.strictEqual((dupHtml.match(/\(#10000012\)/g) || []).length, 1,
+        'same trainer+slot+student never repeated');
+    assert.strictEqual(SDIBalancePrediction.dedupePredictions(dup.predictions).length, 5);
+    assert.strictEqual(
+        SDIBalancePrediction.dedupePredictions(dup.predictions)
+            .find(p => p.studentId === '10000012').freeDate,
+        '29/12/2026', 'earliest free date kept on dedupe');
+}
+
 // --- Parser: balance column captured by position, blank stays absent.
 // Mock pdf.js items in DP4 shape: transform[4]=row coord, transform[5]=
 // column coord (slot ~170, time ~194, name ~255-392, course ~426,
@@ -237,9 +292,9 @@ const dayPlan = (instructors, date) => ({ date, dates: [date], instructors });
         'single "-1 Must Pay" item captured as Must Pay');
     const r = SDIBalancePrediction.predict(parsed, null);
     assert.deepStrictEqual(r.predictions.map(p => [p.studentId, p.freeDate]),
-        [['10000001', '29/12/2026'], ['10000004', '29/12/2026'],
-         ['10000005', '29/12/2026'], ['10000002', '03/01/2027']],
-        'Must Pay slots free next training day like balance 0');
+        [['10000001', '29/12/2026'], ['10000002', '03/01/2027'],
+         ['10000004', '29/12/2026'], ['10000005', '29/12/2026']],
+        'Must Pay slots free next training day like balance 0; rows sorted by trainer then time');
     assert.ok(SDIBalancePrediction.renderHtml(r, { lang: 'ar' }).includes('-1 Must Pay'));
 
     // Rendered section is bilingual; Mahmoud asked for no explanatory

@@ -3291,7 +3291,10 @@ body.dark-theme .reset-title-info { color: #93c5fd; }
     border-bottom: 1px solid var(--border-color); padding: 7px 10px;
     vertical-align: middle; color: var(--text-main);
 }
-.predicted-free-table tr.predicted-free-newday td { border-top: 2px solid var(--border-color); }
+.predicted-free-table tr.predicted-free-trainer td {
+    background: var(--bg-muted, rgba(9, 41, 107, 0.08)); font-weight: 800;
+    color: var(--text-main); border-top: 2px solid var(--border-color);
+}
 .predicted-free-id { color: var(--text-muted); font-size: 12px; }
 @media (max-width: 640px) {
     .predicted-free { padding: 14px 12px; }

@@ -231,6 +231,8 @@ test('predicted free slots tab shows balance countdown, blank hidden', async ({ 
     await expect(view).toContainText('حصص ستتحرر خلال 7 أيام');
     await expect(view).toContainText('29/12/2026'); // balance 0 Sun -> free Tue
     await expect(view).toContainText('10000001');
+    await expect(view).toContainText('E2E Instructor'); // grouped under trainer heading
+    await expect(view).toContainText('الأحد - الثلاثاء - الخميس'); // approved training days
     await expect(view).not.toContainText('10000002'); // blank balance never shown
     await expect(page.locator('#predicted-free-pill')).toHaveText('1');
 });
