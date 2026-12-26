@@ -26,7 +26,10 @@
  * predicted free date, suppresses that prediction.
  *
  * Display window: slots freeing within 7 days of the latest Day Plan date.
- * Predicted is NOT confirmed free.
+ * Predicted is NOT confirmed free. Display is grouped by trainer
+ * (Mahmoud 2026-12-26): each trainer's slots together, sorted by time,
+ * the same slot never repeated, and the approved training days of the
+ * group shown instead of repeating per-day details.
  */
 const SDIBalancePrediction = {
     // JS getDay(): Sun=0 .. Sat=6. Training groups per Mahmoud's rule.
@@ -317,23 +320,67 @@ const SDIBalancePrediction = {
                     balanceMustPay: obs.balanceMustPay === true,
                     balanceDate: obs.date,
                     lastSessionDate: lastConsumed.date,
+                    trainingGroup: [...group],
                     freeDate: free.date,
                     freeDateObj: free.dateObj
                 });
             });
         });
 
-        predictions.sort((a, b) =>
-            a.freeDateObj - b.freeDateObj ||
-            this.timeMinutes(a.time) - this.timeMinutes(b.time) ||
-            a.instructorName.localeCompare(b.instructorName) ||
-            a.slot - b.slot);
-        predictions.forEach(p => { delete p.freeDateObj; });
+        const deduped = this.dedupePredictions(predictions);
+        deduped.sort((a, b) => this.compareByTrainer(a, b));
+        deduped.forEach(p => { delete p.freeDateObj; });
         return {
             baseDate: this.fmtDate(baseDate),
             windowEnd: this.fmtDate(windowEnd),
-            predictions
+            predictions: deduped
         };
+    },
+
+    // Same trainer + slot + student is one freeing slot, never repeated:
+    // keep the earliest predicted free date (latest balance observation
+    // on a tie).
+    dedupePredictions(rows) {
+        const byKey = new Map();
+        (rows || []).forEach(p => {
+            const key = `${p.instructorId}|${p.slot}|${p.studentId}`;
+            const prev = byKey.get(key);
+            if (!prev) { byKey.set(key, p); return; }
+            const freeA = p.freeDateObj || this.parseDate(p.freeDate);
+            const freeB = prev.freeDateObj || this.parseDate(prev.freeDate);
+            const balA = this.parseDate(p.balanceDate);
+            const balB = this.parseDate(prev.balanceDate);
+            if ((freeA && freeB && freeA < freeB) ||
+                (freeA && freeB && freeA.getTime() === freeB.getTime() &&
+                 balA && balB && balA > balB)) {
+                byKey.set(key, p);
+            }
+        });
+        return [...byKey.values()];
+    },
+
+    // Grouped by trainer (name, then ID), slots by time within a trainer.
+    compareByTrainer(a, b) {
+        return String(a.instructorName || '').localeCompare(String(b.instructorName || '')) ||
+            String(a.instructorId || '').localeCompare(String(b.instructorId || ''), undefined, { numeric: true }) ||
+            this.timeMinutes(a.time) - this.timeMinutes(b.time) ||
+            a.slot - b.slot ||
+            ((a.freeDateObj || this.parseDate(a.freeDate) || 0) -
+             (b.freeDateObj || this.parseDate(b.freeDate) || 0));
+    },
+
+    // Approved training days of the slot's group, e.g.
+    // «الأحد - الثلاثاء - الخميس» / «السبت - الاثنين - الأربعاء».
+    trainingDaysLabel(p, isAr) {
+        let group = Array.isArray(p.trainingGroup) ? p.trainingGroup : null;
+        if (!group) {
+            const d = this.parseDate(p.freeDate) || this.parseDate(p.balanceDate);
+            group = d ? this.groupFor(d) : null;
+        }
+        if (!group) return '';
+        const ar = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+        const en = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        return group.map(day => (isAr ? ar : en)[day]).join(' - ');
     },
 
     esc(value) {
@@ -353,7 +400,8 @@ const SDIBalancePrediction = {
     renderHtml(result, opts = {}) {
         const isAr = opts.lang !== 'en';
         const t = (ar, en) => (isAr ? ar : en);
-        const rows = (result && result.predictions) || [];
+        const rows = this.dedupePredictions((result && result.predictions) || [])
+            .sort((a, b) => this.compareByTrainer(a, b));
         let html = `<div class="predicted-free" dir="${isAr ? 'rtl' : 'ltr'}">
             <div class="predicted-free-head">
                 <h2>🔮 ${t('حصص ستتحرر خلال 7 أيام', 'Slots Freeing Within 7 Days')}</h2>
@@ -365,21 +413,29 @@ const SDIBalancePrediction = {
         } else {
             html += `<div class="predicted-free-table-wrap"><table class="predicted-free-table">
                 <thead><tr>
-                    <th>${t('يوم التحرر المتوقع', 'Predicted free date')}</th>
                     <th>${t('الوقت', 'Time')}</th>
-                    <th>${t('المدرب', 'Instructor')}</th>
+                    <th>${t('أيام التدريب', 'Training days')}</th>
+                    <th>${t('يوم التحرر المتوقع', 'Predicted free date')}</th>
                     <th>${t('الطالب', 'Student')}</th>
                     <th>${t('الرصيد', 'Balance')}</th>
                     <th>${t('آخر حصة مسجلة', 'Last registered session')}</th>
                 </tr></thead><tbody>`;
-            let lastFreeDate = '';
+            // One heading per trainer with his slot count; his slots follow
+            // sorted by time, each slot shown once.
+            const counts = new Map();
+            rows.forEach(p => counts.set(String(p.instructorId),
+                (counts.get(String(p.instructorId)) || 0) + 1));
+            let lastTrainer = null;
             rows.forEach(p => {
-                const newDay = p.freeDate !== lastFreeDate;
-                lastFreeDate = p.freeDate;
-                html += `<tr${newDay ? ' class="predicted-free-newday"' : ''}>
-                    <td><strong>${this.esc(this.dayName(p.freeDate, isAr))} ${this.esc(p.freeDate)}</strong></td>
+                if (String(p.instructorId) !== lastTrainer) {
+                    lastTrainer = String(p.instructorId);
+                    const count = counts.get(lastTrainer);
+                    html += `<tr class="predicted-free-trainer"><td colspan="6">👨‍🏫 ${this.esc(p.instructorName)} <span class="predicted-free-id">(${this.esc(p.instructorId)})</span> — ${count} ${t(count === 1 ? 'حصة' : 'حصص', count === 1 ? 'slot' : 'slots')}</td></tr>`;
+                }
+                html += `<tr>
                     <td>${this.esc(p.time || ('#' + p.slot))}</td>
-                    <td>${this.esc(p.instructorName)} <span class="predicted-free-id">(${this.esc(p.instructorId)})</span></td>
+                    <td>${this.esc(this.trainingDaysLabel(p, isAr))}</td>
+                    <td><strong>${this.esc(this.dayName(p.freeDate, isAr))} ${this.esc(p.freeDate)}</strong></td>
                     <td>${this.esc(p.studentName)} <span class="predicted-free-id">(#${this.esc(p.studentId)})</span></td>
                     <td>${p.balanceMustPay ? '<span dir="ltr">-1 Must Pay</span>' : this.esc(p.balance)} <span class="predicted-free-id">(${this.esc(p.balanceDate)})</span></td>
                     <td>${this.esc(this.dayName(p.lastSessionDate, isAr))} ${this.esc(p.lastSessionDate)}</td>
