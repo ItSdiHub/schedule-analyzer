@@ -1777,6 +1777,30 @@ class SDIReportApp {
                     const isDoublePart2 = !!details.isDoublePart2;
                     const isFixed = !!details.isFixed;
 
+                    // متوقف محتمل: المعيار الموعد الأساسي وحده. الطالب فعال
+                    // في Availability عند مدربه الأساسي، وأحدث Day Plan
+                    // للمدرب في مجموعة الطالب لا يحمل حصة في هذا الموعد.
+                    // حصص الفيكس (عند الأساسي بوقت آخر أو مدرب آخر) لا
+                    // تؤثر، وحصة الفيكس نفسها لا تتلون. بلا هوية لا حكم،
+                    // ومدرب غائب من Day Plan أو تاريخ مجموعة أخرى لا يُرصد.
+                    let isStoppedBasic = false;
+                    if (isOcc && !isFixed && (details.studentName || details.studentId) &&
+                        this.dayPlanData && Array.isArray(this.dayPlanData.instructors)) {
+                        const origStatus = (dayGroup === 'sat') ? slotItem.origSat : slotItem.origSun;
+                        const isBasicAvail = (origStatus === undefined) || (origStatus === 'occupied');
+                        if (isBasicAvail) {
+                            const groupPlans = this.dayPlanData.instructors.filter(pi =>
+                                String(pi.instructorId).trim() === String(instId).trim() &&
+                                SDIComparisonEngine.detectDayKeyFromDate(pi.date || this.dayPlanData.date) === dayGroup);
+                            if (groupPlans.length > 0) {
+                                const latestPlan = groupPlans.reduce((best, pi) =>
+                                    SDIComparisonEngine.parsePlanDateValue(pi.date || this.dayPlanData.date) >=
+                                    SDIComparisonEngine.parsePlanDateValue(best.date || this.dayPlanData.date) ? pi : best);
+                                isStoppedBasic = !(latestPlan.sessions || []).some(ps => Number(ps.slot) === Number(slotItem.slot));
+                            }
+                        }
+                    }
+
                     if (!isOcc) {
                         if (planSession) {
                             return `
@@ -1798,7 +1822,14 @@ class SDIReportApp {
                     let btnStyle = '';
                     let extraClass = '';
 
-                    if (isFixed) {
+                    if (isStoppedBasic) {
+                        btnLabel = isAr ? '🔴 مشغول - متوقف؟ مراجعة' : '🔴 Occupied - Stopped? Review';
+                        btnStyle = 'background: linear-gradient(135deg, #dc2626, #b91c1c); border-color: #991b1b; color: white; font-weight: 800; box-shadow: 0 2px 4px rgba(220, 38, 38, 0.4);';
+                        extraClass = 'stopped-slot';
+                        if (isDoublePart2) {
+                            btnLabel = isAr ? '🔴 مشغول - متوقف؟ مراجعة (⚡ دبل)' : '🔴 Occupied - Stopped? Review (⚡ Double)';
+                        }
+                    } else if (isFixed) {
                         // يسجل في المحرر التفاعلي: مشغول - Fixed
                         btnLabel = isAr ? '🔒 مشغول - Fixed' : '🔒 Occupied - Fixed';
                         btnStyle = 'background: linear-gradient(135deg, #c2410c, #c2410c); border-color: #9a3412; color: white; font-weight: 800; box-shadow: 0 2px 4px rgba(194, 65, 12, 0.3);';
@@ -1828,6 +1859,12 @@ class SDIReportApp {
                         }
                     }
 
+                    if (isStoppedBasic) {
+                        hoverIndicator = (isAr
+                            ? '🔴 متوقف محتمل: الطالب فعال في Availability ولا يوجد له سجل في موعده الأساسي بـ Day Plan — يحتاج مراجعة وتفعيل إن كانت له حصص متبقية\n'
+                            : '🔴 Possibly stopped: student is active in Availability with no record at his basic Day Plan appointment — review and reactivate if sessions remain\n') + hoverIndicator;
+                    }
+
                     const mainBtn = `<button class="slot-day-btn-interactive occupied ${extraClass}" style="${btnStyle}" 
                         data-action="toggle-slot" data-inst-id="${this.escapeHtml(instId)}" data-slot="${this.escapeHtml(slotItem.slot)}" data-day-group="${this.escapeHtml(dayGroup)}" 
                         data-slot-tooltip="1"
@@ -1839,6 +1876,7 @@ class SDIReportApp {
                         data-course="${this.escapeHtml(details.course || effectiveCategory)}"
                         data-location="${this.escapeHtml(loc)}"
                         data-is-fixed="${this.escapeHtml(isFixed ? '1' : '0')}"
+                        data-is-stopped="${this.escapeHtml(isStoppedBasic ? '1' : '0')}"
                         data-has-dual="${this.escapeHtml(details.hasDualStudents ? '1' : '0')}"
                         title="${this.escapeHtml(hoverIndicator)}">${btnLabel}</button>`;
 
@@ -1878,7 +1916,7 @@ class SDIReportApp {
                         `;
                     } else if (details.studentName || details.studentId) {
                         const sIdPart = details.studentId ? ` <span style="font-size:9.5px; opacity:0.8; font-family:monospace;">(#${this.escapeHtml(details.studentId)})</span>` : '';
-                        studentChip = `<div class="slot-student-mini" 
+                        studentChip = `<div class="slot-student-mini" ${isStoppedBasic ? 'style="background:#fee2e2; border-color:#fca5a5; color:#991b1b; font-weight:800;"' : ''}
                             data-slot-tooltip-proxy="1"
                             title="${this.escapeHtml(hoverIndicator)}">👤 ${this.escapeHtml(details.studentName || 'طالب')}${sIdPart}</div>`;
                     }
@@ -5164,10 +5202,10 @@ class SDIReportApp {
                     </div>
                 </div>
 
-                <div class="comparison-kpi-card">
-                    <div class="comparison-kpi-icon" style="background: #f8fafc; color:var(--text-secondary);">ℹ️</div>
+                <div class="comparison-kpi-card" style="border-color: #fca5a5; background: var(--bg-surface);">
+                    <div class="comparison-kpi-icon" style="background: #fee2e2; color: #b91c1c;">🔴</div>
                     <div>
-                        <div class="comparison-kpi-num" style="color:var(--text-secondary);">${this.escapeHtml(stats.notInPlanSessions)}</div>
+                        <div class="comparison-kpi-num" style="color:#b91c1c;">${this.escapeHtml(stats.stoppedSessions || 0)}</div>
                         <div class="comparison-kpi-label">${this.t('kpiMissingInPlan')}</div>
                     </div>
                 </div>
@@ -5221,6 +5259,9 @@ class SDIReportApp {
                     <button class="period-filter-btn ${this.escapeHtml(this.comparisonFilterStatus === 'extra' ? 'active' : '')}" data-action="set-comparison-filter" data-value="extra" style="${this.escapeHtml(stats.manualExtraSessions > 0 ? 'border-color:var(--text-orange-accent); font-weight: 800;' : '')}">
                         ⚠️ ${this.t('filterExtraOnly')} (${this.escapeHtml(stats.manualExtraSessions)})
                     </button>
+                    <button class="period-filter-btn ${this.escapeHtml(this.comparisonFilterStatus === 'stopped' ? 'active' : '')}" data-action="set-comparison-filter" data-value="stopped" style="${this.escapeHtml((stats.stoppedSessions || 0) > 0 ? 'border-color:#b91c1c; font-weight: 800;' : '')}">
+                        🔴 ${this.t('filterStoppedOnly')} (${this.escapeHtml(stats.stoppedSessions || 0)})
+                    </button>
                     <button class="period-filter-btn ${this.escapeHtml(this.comparisonFilterStatus === 'matching' ? 'active' : '')}" data-action="set-comparison-filter" data-value="matching">
                         ✅ ${this.t('filterMatchingOnly')} (${this.escapeHtml(stats.matchedSessions)})
                     </button>
@@ -5262,12 +5303,15 @@ class SDIReportApp {
                 visibleSlots = inst.slots.filter(s => s.status === 'MANUAL_EXTRA');
             } else if (this.comparisonFilterStatus === 'matching') {
                 visibleSlots = inst.slots.filter(s => s.status === 'MATCHING');
+            } else if (this.comparisonFilterStatus === 'stopped') {
+                visibleSlots = inst.slots.filter(s => s.isStopped);
             }
 
             let rowsHtml = '';
             visibleSlots.forEach(s => {
                 let rowClass = '';
-                if (s.status === 'MANUAL_EXTRA') rowClass = 'row-extra-manual';
+                if (s.isStopped) rowClass = 'row-stopped';
+                else if (s.status === 'MANUAL_EXTRA') rowClass = 'row-extra-manual';
                 else if (s.status === 'CONFLICT_ROAD_DUAL') rowClass = 'row-conflict-risk';
 
                 const locBadge = (s.location === 'Y')
@@ -5348,6 +5392,7 @@ class SDIReportApp {
                         <div style="display: flex; gap: 12px; font-size: 12px; align-items: center;">
                             <span>✅ ${this.escapeHtml(isAr ? 'متطابقة:' : 'Matching:')} <strong>${this.escapeHtml(inst.stats.matched)}</strong></span>
                             <span>⚠️ ${this.escapeHtml(isAr ? 'مضافة يدوياً:' : 'Extra:')} <strong style="color: #fdba74;">${this.escapeHtml(inst.stats.manualExtra)}</strong></span>
+                            ${(inst.stats.stopped || 0) > 0 ? `<span>🔴 ${this.escapeHtml(isAr ? 'متوقف محتمل:' : 'Possibly stopped:')} <strong style="color: #fca5a5;">${this.escapeHtml(inst.stats.stopped)}</strong></span>` : ''}
                             <span>🅿️ ${this.escapeHtml(isAr ? 'ساحة:' : 'Yard:')} <strong>${this.escapeHtml(inst.stats.yardCount)}</strong></span>
                             <span>🛣️ ${this.escapeHtml(isAr ? 'شارع:' : 'Road:')} <strong>${this.escapeHtml(inst.stats.roadCount)}</strong></span>
                         </div>
@@ -5376,6 +5421,26 @@ class SDIReportApp {
             `;
         });
 
+        // قسم المتوقفين المحتملين: فعال في Availability وموعدُه الأساسي
+        // خالٍ في Day Plan (الفيكس لا يؤثر)، للمراجعة والتفعيل إن بقي رصيد
+        const stoppedRows = [];
+        comparison.instructors.forEach(inst => {
+            inst.slots.filter(s => s.isStopped).forEach(s => stoppedRows.push({ inst, s }));
+        });
+        const stoppedHtml = stoppedRows.length === 0 ? '' : `
+            <div style="background: var(--bg-surface); border: 1.5px solid #fca5a5; border-radius: 10px; padding: 14px 18px; margin-bottom: 20px;">
+                <strong style="color:#b91c1c; font-size: 14px;">🔴 ${this.escapeHtml(isAr ? 'متوقفون محتملون — يحتاجون مراجعة وتفعيل إن كانت لهم حصص متبقية' : 'Possibly stopped — review and reactivate if sessions remain')} (${this.escapeHtml(stoppedRows.length)})</strong>
+                <div style="margin-top: 10px; display: flex; flex-direction: column; gap: 6px;">
+                    ${stoppedRows.map(({ inst, s }) => `
+                        <div style="font-size: 12.5px; color: var(--text-main); line-height: 1.6;">
+                            👤 <strong>${this.escapeHtml(s.studentName || '-')}</strong>${s.studentId ? ` <span style="font-family:monospace; color:var(--text-muted);">(#${this.escapeHtml(s.studentId)})</span>` : ''}
+                            — ${this.escapeHtml(isAr ? 'المدرب الأساسي' : 'Main trainer')}: ${this.escapeHtml(inst.instructorName)} (#${this.escapeHtml(inst.instructorId)})
+                            — ${this.escapeHtml(isAr ? 'الموعد الأساسي' : 'Basic appointment')}: ${this.t('slotTitle')} ${this.escapeHtml(s.slot)} <span style="direction:ltr; display:inline-block;">${this.escapeHtml(s.time)}</span>
+                            <span class="badge-stopped">${this.escapeHtml(isAr ? s.statusTextAr : s.statusTextEn)}</span>
+                        </div>`).join('')}
+                </div>
+            </div>`;
+
         container.innerHTML = `
             <div class="no-print" style="background: var(--bg-surface); padding: 12px 18px; border-radius: 8px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,0.08); flex-wrap: wrap; gap: 10px;">
                 <div>
@@ -5396,6 +5461,7 @@ class SDIReportApp {
             ${this.renderStudentSearchHtml()}
             ${this.renderThreeWaySection()}
             ${kpisHtml}
+            ${stoppedHtml}
             ${toolbarHtml}
             ${tablesHtml}
         `;

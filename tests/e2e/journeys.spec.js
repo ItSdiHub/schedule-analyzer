@@ -235,6 +235,65 @@ test('predicted free slots tab shows balance countdown, blank hidden', async ({ 
     await expect(page.locator('#predicted-free-pill')).toHaveText('1');
 });
 
+test('stopped student: basic slot red in interactive, note in comparison, fix unaffected', async ({ page }) => {
+    await page.goto('/');
+    await waitForAppReady(page);
+    await page.evaluate(() => {
+        const mkInst = (id, name) => {
+            const fullSchedule = [];
+            for (let slot = 1; slot <= 10; slot++) {
+                fullSchedule.push({ slot, sat: 'empty', sun: 'empty', satDetails: {}, sunDetails: {} });
+            }
+            return {
+                id, name, shortName: name, category: 'LMFM', shift: 'S1', gender: 'male',
+                minSlot: 1, maxSlot: 10, shiftCode: 'LMFM-S1', vehicleType: 'LMFM',
+                fullSchedule, students: []
+            };
+        };
+        const main = mkInst('900001', 'E2E Main Trainer');
+        main.fullSchedule[2].sun = 'occupied'; // slot 3: basic appointment, empty in Day Plan
+        main.fullSchedule[2].sunDetails = { studentName: 'E2E Stopped', studentId: '10000001', course: 'LMFM30R', location: 'R' };
+        main.fullSchedule[3].sun = 'occupied'; // slot 4: basic present in Day Plan
+        main.fullSchedule[3].sunDetails = { studentName: 'E2E Active', studentId: '10000002', course: 'LMFM30R', location: 'R' };
+        const other = mkInst('900002', 'E2E Other Trainer');
+        window.app.instructors = [main, other];
+        window.app.selectedInstId = '900001';
+        window.app.activePeriodFilter = 'all';
+        window.app.dayPlanData = {
+            date: '27/12/2026', dates: ['27/12/2026'],
+            instructors: [
+                { instructorId: '900001', instructorName: 'E2E Main Trainer', date: '27/12/2026',
+                  sessions: [
+                      { slot: 4, time: '08:20', studentId: '10000002', studentName: 'E2E Active', course: 'LMFM30R', location: 'R' },
+                      { slot: 5, time: '09:15', studentId: '10000001', studentName: 'E2E Stopped', course: 'LMFM30R', location: 'R' }
+                  ] },
+                { instructorId: '900002', instructorName: 'E2E Other Trainer', date: '27/12/2026',
+                  sessions: [
+                      { slot: 6, time: '09:55', studentId: '10000001', studentName: 'E2E Stopped', course: 'LMFM30R', location: 'R' }
+                  ] }
+            ]
+        };
+        window.app.freeSlotsData = null;
+        window.app.comparisonDayKey = 'auto';
+        window.app.comparisonFilterStatus = 'all';
+        window.app.comparisonInstId = 'all';
+        window.app.refresh();
+        window.app.switchTab('interactive');
+    });
+    const interactive = page.locator('#view-interactive');
+    await expect(interactive).toBeVisible();
+    const red = interactive.locator('.stopped-slot[data-is-stopped="1"]');
+    await expect(red).toHaveCount(1); // only the basic slot; fix sessions stay as-is
+    await expect(red).toContainText('متوقف؟ مراجعة');
+    await page.evaluate(() => window.app.switchTab('comparison'));
+    const comparison = page.locator('#view-comparison');
+    await expect(comparison).toBeVisible();
+    await expect(comparison).toContainText('متوقفون محتملون');
+    await expect(comparison).toContainText('10000001');
+    await expect(comparison.locator('.badge-stopped').first())
+        .toContainText('فعال في Availability ولا يوجد له سجل في موعده الأساسي');
+});
+
 test('users: admin creates a viewer, viewer is view-only, password change and logout work', async ({ page }) => {
     // Admin creates a viewer from the management modal
     await page.locator('#manage-users-btn').click();
