@@ -47,6 +47,7 @@ const SDIComparisonEngine = {
         let totalMatched = 0;
         let totalManualExtra = 0;
         let totalNotInPlan = 0;
+        let totalStopped = 0;
         let totalFreeBoth = 0;
         let totalDouble = 0;
         let totalYard = 0;
@@ -58,7 +59,25 @@ const SDIComparisonEngine = {
             p.instructorName && !p.instructorName.includes('undefined')
         );
 
+        // أحدث تاريخ Day Plan لكل مدرب داخل كل مجموعة أيام: الحكم على
+        // التوقف يكون من أحدث خطة للمجموعة فقط، فلا تُحسب خطة قديمة
+        // ولا ملف جزئي لا يشمل المدرب أو تاريخه من مجموعة أخرى.
+        const latestPlanByInstGroup = {};
+        validPlanList.forEach(p => {
+            const pDayKey = SDIComparisonEngine.detectDayKeyFromDate(p.date || dayPlanData.date);
+            const key = `${String(p.instructorId).trim()}|${pDayKey}`;
+            const value = SDIComparisonEngine.parsePlanDateValue(p.date || dayPlanData.date);
+            if (latestPlanByInstGroup[key] === undefined || value > latestPlanByInstGroup[key]) {
+                latestPlanByInstGroup[key] = value;
+            }
+        });
+
         validPlanList.forEach(planInst => {
+            const planDate = planInst.date || dayPlanData.date;
+            const planDayKey = SDIComparisonEngine.detectDayKeyFromDate(planDate);
+            const isLatestPlanForGroup =
+                SDIComparisonEngine.parsePlanDateValue(planDate) >=
+                (latestPlanByInstGroup[`${String(planInst.instructorId).trim()}|${planDayKey}`] ?? -Infinity);
             // البحث عن المدرب في جدول الإتاحة بالرقم أو الاسم
             const availInst = availList.find(a => 
                 String(a.id).trim() === String(planInst.instructorId).trim() ||
@@ -103,6 +122,7 @@ const SDIComparisonEngine = {
             let instMatched = 0;
             let instManualExtra = 0;
             let instNotInPlan = 0;
+            let instStopped = 0;
 
             // تحديد قائمة الحصص للمقارنة:
             // في حالة المشرف ومساعد المدرب: جدول مرن بدون حد حصص، بل تقارن الحصص المسندة إليه فقط بدون أي حصص خالية
@@ -150,10 +170,28 @@ const SDIComparisonEngine = {
                 let timeStr = planSession ? planSession.time : (availSlotObj ? SDIComparisonEngine.getTimeString(slot, category) : '');
                 if (!timeStr) timeStr = SDIComparisonEngine.getTimeString(slot, category);
 
+                // هوية طالب الإتاحة في الموعد الأساسي: من تفاصيل الحصة،
+                // أو من قائمة طلاب المدرب عند غيابها. بلا هوية لا حكم توقف.
+                let availStudentName = availDetails.studentName || '';
+                let availStudentId = availDetails.studentId || '';
+                if (isAvailOccupied && !availStudentName && !availStudentId && Array.isArray(availInst.students)) {
+                    const matchedSt = availInst.students.find(st => {
+                        if (Number(st.slot) !== Number(slot)) return false;
+                        if (dayKey === 'sat') return ['SAT-MON-WED', 'SAT-THU', 'DAILY', 'SAT-FRI', 'FRI-SAT'].includes(st.days);
+                        return ['SUN-TUE-THU', 'SAT-THU', 'DAILY', 'SAT-FRI', 'FRI-SAT'].includes(st.days);
+                    });
+                    if (matchedSt) {
+                        availStudentName = matchedSt.name || matchedSt.studentName || '';
+                        availStudentId = matchedSt.id || matchedSt.studentId || '';
+                    }
+                }
+                const hasAvailIdentity = !!(availStudentName || availStudentId);
+
                 let status = 'FREE_BOTH';
                 let statusTextAr = 'خالية في الجدولين';
                 let statusTextEn = 'Free in Both';
                 let badgeClass = 'badge-free';
+                let isStopped = false;
 
                 if (isAvailOccupied && isPlanOccupied) {
                     status = 'MATCHING';
@@ -171,13 +209,25 @@ const SDIComparisonEngine = {
                     instManualExtra++;
                     totalManualExtra++;
                 } else if (isAvailOccupied && !isPlanOccupied) {
-                    // حصة محجوزة بالإتاحة لكن غير مدرجة بخطة اليوم
+                    // الموعد الأساسي خالٍ في Day Plan: المعيار هو الموعد
+                    // الأساسي وحده، وحصص الفيكس عند المدرب الأساسي بوقت
+                    // آخر أو عند مدرب آخر لا تؤثر في الحكم. يُرصد التوقف
+                    // فقط بأحدث خطة للمدرب في مجموعة الطالب وبوجود هوية.
                     status = 'NOT_IN_PLAN';
-                    statusTextAr = 'ℹ️ غير مدرجة بالخطة';
-                    statusTextEn = 'Missing in Plan';
-                    badgeClass = 'badge-missing';
                     instNotInPlan++;
                     totalNotInPlan++;
+                    if (hasAvailIdentity && planDayKey === dayKey && isLatestPlanForGroup) {
+                        isStopped = true;
+                        statusTextAr = '🔴 الطالب فعال في Availability ولا يوجد له سجل في موعده الأساسي بـ Day Plan — يحتاج مراجعة وتفعيل إن كانت له حصص متبقية';
+                        statusTextEn = '🔴 Student is active in Availability with no record at his basic Day Plan appointment — review and reactivate if sessions remain';
+                        badgeClass = 'badge-stopped';
+                        instStopped++;
+                        totalStopped++;
+                    } else {
+                        statusTextAr = 'ℹ️ غير مدرجة بالخطة';
+                        statusTextEn = 'Missing in Plan';
+                        badgeClass = 'badge-missing';
+                    }
                 } else {
                     if (!isFlexible) totalFreeBoth++;
                 }
@@ -202,6 +252,8 @@ const SDIComparisonEngine = {
                     isAvailOccupied: isAvailOccupied,
                     isPlanOccupied: isPlanOccupied,
                     status: status,
+                    isStopped: isStopped,
+                    planDate: planDate || '',
                     statusTextAr: statusTextAr,
                     statusTextEn: statusTextEn,
                     badgeClass: badgeClass,
@@ -209,8 +261,8 @@ const SDIComparisonEngine = {
                     location: planSession ? planSession.location : (availDetails.location || 'R'),
                     isDouble: planSession ? planSession.isDouble : !!availDetails.isDouble,
                     isDoublePart2: planSession ? planSession.isDoublePart2 : !!availDetails.isDoublePart2,
-                    studentName: planSession ? planSession.studentName : (availDetails.studentName || ''),
-                    studentId: planSession ? planSession.studentId : (availDetails.studentId || ''),
+                    studentName: planSession ? planSession.studentName : availStudentName,
+                    studentId: planSession ? planSession.studentId : availStudentId,
                     course: planSession ? planSession.course : (availDetails.course || category),
                     hasDualStudents: !!(planSession?.hasDualStudents || availDetails?.hasDualStudents),
                     student2Name: planSession ? (planSession.student2Name || '') : (availDetails.student2Name || ''),
@@ -236,6 +288,7 @@ const SDIComparisonEngine = {
                     matched: instMatched,
                     manualExtra: instManualExtra,
                     notInPlan: instNotInPlan,
+                    stopped: instStopped,
                     totalPlanSessions: planInst.sessions.length,
                     yardCount: planInst.yardCount || 0,
                     roadCount: planInst.roadCount || 0,
@@ -280,6 +333,7 @@ const SDIComparisonEngine = {
                 matchedSessions: totalMatched,
                 manualExtraSessions: totalManualExtra,
                 notInPlanSessions: totalNotInPlan,
+                stoppedSessions: totalStopped,
                 yardSessions: totalYard,
                 roadSessions: totalRoad,
                 doubleSessions: totalDouble,
@@ -289,6 +343,28 @@ const SDIComparisonEngine = {
                 conflictRiskRate: totalPlanSessionsCount > 0 ? ((totalManualExtra / totalPlanSessionsCount) * 100).toFixed(1) : "0.0"
             }
         };
+    },
+
+    /**
+     * قيمة رقمية قابلة للمقارنة لتاريخ خطة (DD/MM/YYYY أو YYYY-MM-DD).
+     * تاريخ غير مقروء يرجع -1 حتى لا يتقدم على تاريخ حقيقي.
+     */
+    parsePlanDateValue(dateStr) {
+        if (!dateStr) return -1;
+        const normalized = String(dateStr).trim()
+            .replace(/[\u200e\u200f]/g, '')
+            .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+        const match = normalized.match(/(\d{1,4})[\/\-](\d{1,2})[\/\-](\d{1,4})/);
+        if (!match) return -1;
+        let d, m, y;
+        if (match[1].length === 4) {
+            y = parseInt(match[1], 10); m = parseInt(match[2], 10); d = parseInt(match[3], 10);
+        } else {
+            d = parseInt(match[1], 10); m = parseInt(match[2], 10); y = parseInt(match[3], 10);
+            if (y < 100) y += 2000;
+        }
+        const value = Date.UTC(y, m - 1, d);
+        return isNaN(value) ? -1 : value;
     },
 
     /**
@@ -382,14 +458,15 @@ const SDIComparisonEngine = {
             ["إجمالي حصص خطة اليوم", comparisonResult.stats.totalPlanSessions, 1],
             ["حصص متطابقة مع الإتاحة", comparisonResult.stats.matchedSessions, (comparisonResult.stats.totalPlanSessions ? comparisonResult.stats.matchedSessions / comparisonResult.stats.totalPlanSessions : 0)],
             ["حصص مضافة يدوياً بالخطة (خارج الإتاحة)", comparisonResult.stats.manualExtraSessions, Number(comparisonResult.stats.conflictRiskRate) / 100],
-            ["حصص مسجلة بالإتاحة غير مدرجة بالخطة", comparisonResult.stats.notInPlanSessions, "-"],
+            ["طلاب فعالون في Availability دون سجل في الموعد الأساسي بـ Day Plan (متوقف محتمل، يحتاج مراجعة وتفعيل إن بقي رصيد)", comparisonResult.stats.stoppedSessions || 0, "-"],
+            ["حصص مسجلة بالإتاحة غير مدرجة بالخطة (إجمالي)", comparisonResult.stats.notInPlanSessions, "-"],
             ["حصص الساحة (Yard - Y)", comparisonResult.stats.yardSessions, Number(comparisonResult.stats.yardRate) / 100],
             ["حصص الشارع (Road - R)", comparisonResult.stats.roadSessions, Number(comparisonResult.stats.roadRate) / 100],
             ["حصص مزدوجة (Double - D)", comparisonResult.stats.doubleSessions, "-"]
         ];
         const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
         // النسب أرقام عشرية بتنسيق نسبة حتى تُفرز وتُحسب في Excel
-        ['C7', 'C8', 'C9', 'C11', 'C12'].forEach(addr => { if (wsSummary[addr]) wsSummary[addr].z = '0.0%'; });
+        ['C6', 'C7', 'C8', 'C11', 'C12'].forEach(addr => { if (wsSummary[addr]) wsSummary[addr].z = '0.0%'; });
         XLSX.utils.book_append_sheet(wb, wsSummary, "ملخص المقارنة");
 
         // 2. ورقة التفاصيل الكاملة للحصص

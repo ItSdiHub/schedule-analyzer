@@ -30,6 +30,7 @@ const browserGlobals = {
     XLSX: 'readonly', Chart: 'readonly', pdfjsLib: 'readonly',
     SDIPdfParser: 'readonly', SDIDayPlanParser: 'readonly',
     SDIFreeSlotsParser: 'readonly', SDIThreeWayComparison: 'readonly',
+    SDIComparisonEngine: 'readonly',
     SDIBalancePrediction: 'readonly',
     SDIMasterRoster: 'readonly', LM_TIME_SLOTS: 'readonly'
 };
@@ -61,6 +62,16 @@ module.exports = [
             ecmaVersion: 2022,
             sourceType: 'commonjs',
             globals: nodeGlobals
+        },
+        rules: baseRules
+    },
+    {
+        // Playwright evaluate callbacks run in the browser page.
+        files: ['tests/e2e/**/*.js'],
+        languageOptions: {
+            ecmaVersion: 2022,
+            sourceType: 'commonjs',
+            globals: { ...nodeGlobals, window: 'readonly', document: 'readonly' }
         },
         rules: baseRules
     },
